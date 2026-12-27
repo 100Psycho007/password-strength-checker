@@ -221,6 +221,36 @@ def create_app(test_config: dict | None = None) -> Flask:
             }
         )
 
+    @application.route("/history/record", methods=["POST"])
+    def record_history():
+        """Record anonymous metadata only (NO password accepted or stored)."""
+        data = request.get_json(silent=True) or {}
+        if "password" in data:
+            return jsonify({"error": "Do not send raw passwords to this endpoint."}), 400
+
+        level = str(data.get("strength_level", "Weak"))
+        if level not in ("Weak", "Medium", "Strong"):
+            level = "Weak"
+
+        try:
+            pwd_len = max(0, min(int(data.get("password_length", 0)), 10000))
+        except (TypeError, ValueError):
+            pwd_len = 0
+
+        entry = AnalysisHistory(
+            session_id=get_session_id(),
+            password_length=pwd_len,
+            has_uppercase=bool(data.get("has_uppercase", False)),
+            has_lowercase=bool(data.get("has_lowercase", False)),
+            has_number=bool(data.get("has_number", False)),
+            has_special_char=bool(data.get("has_special_char", False)),
+            is_common=bool(data.get("is_common", False)),
+            strength_level=level,
+        )
+        db.session.add(entry)
+        db.session.commit()
+        return jsonify({"status": "recorded", "id": entry.id}), 201
+
     @application.route("/history")
     def history():
         """Display anonymous analysis metadata (no passwords ever stored)."""

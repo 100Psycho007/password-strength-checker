@@ -115,3 +115,26 @@ def test_dashboard_stats_and_language_setting(client):
     lang_resp = client.post("/settings", json={"theme": "dark", "language": "hi"})
     assert lang_resp.status_code == 200
     assert lang_resp.get_json()["settings"]["language"] == "hi"
+
+
+def test_history_record_accepts_metadata_only(client):
+    bad = client.post("/history/record", json={"password": "nope"})
+    assert bad.status_code == 400
+
+    ok = client.post(
+        "/history/record",
+        json={
+            "password_length": 14,
+            "has_uppercase": True,
+            "has_lowercase": True,
+            "has_number": True,
+            "has_special_char": False,
+            "is_common": False,
+            "strength_level": "Strong",
+        },
+    )
+    assert ok.status_code == 201
+    hist = client.get("/history?format=json").get_json()["history"]
+    assert len(hist) == 1
+    assert hist[0]["password_length"] == 14
+    assert hist[0]["strength_level"] == "Strong"

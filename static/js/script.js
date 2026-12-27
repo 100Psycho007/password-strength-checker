@@ -572,7 +572,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    renderAnalysis(passwordInput.value, true);
+    const pwd = passwordInput.value;
+    renderAnalysis(pwd, true);
+
+    if (pwd) {
+      // Save ONLY anonymous metadata — the raw password NEVER leaves the browser
+      const r = analyzePasswordLocal(pwd);
+      fetch("/history/record", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password_length: r.length,
+          has_uppercase: r.hasUpper,
+          has_lowercase: r.hasLower,
+          has_number: r.hasNumber,
+          has_special_char: r.hasSpecial,
+          is_common: r.isCommon,
+          strength_level: r.strengthLevel,
+        }),
+      }).catch(() => {});
+    }
   });
 
   if (policySelect) {
