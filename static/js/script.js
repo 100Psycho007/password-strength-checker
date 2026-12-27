@@ -19,6 +19,8 @@ const I18N = {
     password_label: "Password",
     show: "Show",
     hide: "Hide",
+    copy_btn: "Copy",
+    copied: "Copied",
     clear_btn: "Clear",
     empty_error: "Please enter a password to evaluate.",
     analyze_btn: "Analyze Password",
@@ -63,6 +65,8 @@ const I18N = {
     password_label: "पासवर्ड",
     show: "दिखाएँ",
     hide: "छुपाएँ",
+    copy_btn: "कॉपी",
+    copied: "कॉपी हुआ",
     clear_btn: "साफ़ करें",
     empty_error: "कृपया जाँच के लिए एक पासवर्ड दर्ज करें।",
     analyze_btn: "पासवर्ड जाँचें",
@@ -107,6 +111,8 @@ const I18N = {
     password_label: "Contraseña",
     show: "Mostrar",
     hide: "Ocultar",
+    copy_btn: "Copiar",
+    copied: "Copiado",
     clear_btn: "Limpiar",
     empty_error: "Por favor, introduce una contraseña para evaluar.",
     analyze_btn: "Analizar",
@@ -170,6 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("password-form");
   const passwordInput = document.getElementById("password");
   const toggleBtn = document.getElementById("toggle-password");
+  const copyBtn = document.getElementById("copy-btn");
   const clearBtn = document.getElementById("clear-btn");
   const generateBtn = document.getElementById("generate-btn");
   const hibpBtn = document.getElementById("hibp-btn");
@@ -530,7 +537,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  async function copyPassword() {
+    if (!copyBtn) return;
+    const pwd = passwordInput.value;
+    if (!pwd) return;
+    try {
+      await navigator.clipboard.writeText(pwd);
+      copyBtn.textContent = t("copied");
+      setTimeout(() => {
+        copyBtn.textContent = t("copy_btn");
+      }, 1500);
+    } catch (_err) {
+      // Fallback for restricted clipboard contexts
+      const prevType = passwordInput.type;
+      passwordInput.type = "text";
+      passwordInput.select();
+      document.execCommand("copy");
+      passwordInput.type = prevType;
+      copyBtn.textContent = t("copied");
+      setTimeout(() => {
+        copyBtn.textContent = t("copy_btn");
+      }, 1500);
+    }
+  }
+
   toggleBtn.addEventListener("click", toggleVisibility);
+  if (copyBtn) copyBtn.addEventListener("click", copyPassword);
   clearBtn.addEventListener("click", clearAll);
 
   passwordInput.addEventListener("input", () => {
