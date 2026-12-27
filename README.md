@@ -19,6 +19,9 @@ Watch the walkthrough video: **[docs/demo.mp4](docs/demo.mp4)** (real-time typin
 | --- | --- |
 | ![Dark mode with generated password](docs/demo-dark-mode.png) | ![Security Awareness Dashboard](docs/demo-dashboard.png) |
 
+### Multi-Language Support (Hindi)
+![Hindi multi-language UI](docs/demo-multilang.png)
+
 ---
 
 ## Features
