@@ -1,10 +1,61 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <title>About - Password Strength Checker</title>
-  </head>
-  <body>
-    <h1>About</h1>
-  </body>
-</html>
+{% extends "base.html" %}
+{% block title %}About – Password Strength Checker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="app-card p-4 p-md-5">
+      <h1 class="h3 fw-bold mb-3">About This Project</h1>
+      <p>
+        The <strong>Password Strength Checker</strong> is a beginner-friendly cybersecurity web application
+        built with Python, Flask, HTML, CSS, JavaScript, Bootstrap 5, and SQLite.
+        It evaluates passwords using length, character variety, common-password blocklisting,
+        predictable pattern detection, and guessability analysis.
+      </p>
+
+      <h2 class="h5 fw-semibold mt-4">How Scoring Works (0–100 Educational Scale)</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Range</th>
+              <th>Classification</th>
+              <th>Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>0–30</td>
+              <td><span class="badge text-bg-danger">Weak</span></td>
+              <td>Short, common, or highly predictable password.</td>
+            </tr>
+            <tr>
+              <td>31–60</td>
+              <td><span class="badge text-bg-warning">Medium</span></td>
+              <td>Some resistance, but notable weaknesses remain.</td>
+            </tr>
+            <tr>
+              <td>61–100</td>
+              <td><span class="badge text-bg-success">Strong</span></td>
+              <td>Long, unpredictable, and not in the common-password blocklist.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 class="h5 fw-semibold mt-4">Privacy &amp; Security Principles</h2>
+      <ul>
+        <li>Real-time evaluation runs locally in your browser using JavaScript.</li>
+        <li>Raw passwords are never logged, stored in the database, or saved in browser storage.</li>
+        <li>No <code>password</code> column exists in any SQLite table.</li>
+        <li>Guidance aligns with OWASP and NIST principles: prioritize length and blocklist checks over rigid symbol rules.</li>
+      </ul>
+
+      <div class="alert alert-warning small mb-0 mt-3">
+        <strong>Disclaimer:</strong> The 0–100 score is an educational estimate based on common heuristics and
+        <code>zxcvbn</code> guessability. It is not a guaranteed measure of resistance to real-world attacks.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

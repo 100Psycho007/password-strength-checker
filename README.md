@@ -1,148 +1,185 @@
 # Password Strength Checker
 
-A beginner-friendly cybersecurity web app that rates an entered password as Weak, Medium or Strong, shows an educational 0–100 score, and gives improvement suggestions.
+A beginner-friendly cybersecurity web application built with **Python, Flask, HTML, CSS, JavaScript, Bootstrap 5, and SQLite**. It evaluates password strength in real time, classifies passwords as **Weak**, **Medium**, or **Strong** on an educational **0–100** scale, and provides actionable improvement suggestions.
 
-**Important disclaimer:** The score is NOT a guaranteed probability of resisting an attack. It is an educational assessment based on common patterns and characteristics.
+> **Disclaimer:** The 0–100 score is an educational estimate based on common heuristics and `zxcvbn` guessability analysis. It is **not** a guaranteed probability of resisting a real-world attack.
+
+---
 
 ## Features
 
-- Real-time password strength feedback with visual indicator
-- Educational 0–100 score with detailed reasoning
-- Suggestions for improvement based on detected issues
-- Common password detection against a blocklist
-- Pattern detection (sequences, repeats, keyboard walks)
-- Character type analysis (uppercase, lowercase, numbers, special chars)
-- Password show/hide toggle
-- History of analyses (anonymous, no password stored)
-- Settings persistence (theme, suggestions visibility)
-- Random secure password generator
+- **Real-Time Client-Side Strength Meter:** Instant visual progress bar, badge (`Weak` / `Medium` / `Strong`), and 0–100 score as you type, without sending passwords to the server.
+- **Show / Hide & Clear Controls:** Toggle password visibility and clear all previous results in one click.
+- **Common Password Detection:** Normalized (case-insensitive, trimmed) blocklist matching against known weak passwords (`data/common_passwords.txt` and SHA-256 hashed seed entries in SQLite).
+- **Predictable Pattern Detection:** Flags sequential letters/numbers (`abc`, `12345`), repeated characters (`aaaa`), repeated substrings (`ababab`), and keyboard walks (`qwerty`, `asdfgh`, `zxcvbn`).
+- **Character & Length Analysis:** Checks total length, uppercase, lowercase, numbers, and special characters (including Unicode and spaces).
+- **`zxcvbn` Guessability Support:** Used in the backend evaluation endpoint alongside length, pattern, and blocklist checks.
+- **Actionable Suggestions:** Gives practical guidance aligned with OWASP and NIST principles (length and unpredictability over rigid symbol rules).
+- **Random Password Generator:** Generates cryptographically secure random passwords locally (`crypto.getRandomValues` in the browser; `secrets` in Python).
+- **Anonymous History & Settings (SQLite):** Stores non-sensitive analysis metadata (from optional `/analyze` requests) and per-session preferences (light/dark theme, suggestions toggle, generator toggle).
 
-## Installation
+---
 
+## Tech Stack
+
+| Component | Technology |
+| --- | --- |
+| Backend | Python 3, Flask, Flask-SQLAlchemy |
+| Password Analysis | Python Regex, `zxcvbn` |
+| Frontend | HTML5, CSS3, JavaScript (ES6), Bootstrap 5 |
+| Database | SQLite (`instance/database.db`) |
+| Testing | `pytest` |
+
+---
+
+## Installation & Running
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/100Psycho007/password-strength-checker.git
+cd password-strength-checker
+```
+
+### 2. Create and activate a virtual environment
+**Windows:**
 ```bash
 python -m venv venv
 venv\Scripts\activate
+```
+
+**macOS / Linux:**
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install dependencies
+```bash
 pip install -r requirements.txt
 ```
 
-## Running
-
+### 4. Run the application
 ```bash
 flask run
 ```
+Open your browser at `http://127.0.0.1:5000`.
 
-Then open your browser to `http://127.0.0.1:5000`
+### 5. Run tests
+```bash
+pytest -v
+```
+
+---
 
 ## Project Structure
 
-```
+```text
 password-strength-checker/
-  app.py              # Flask application with all routes
-  config.py           # Configuration settings
-  requirements.txt    # Pinned dependencies
-  .gitignore         # Git ignore file
-
-  analyzer/
-    __init__.py       # Package init
-    password_checker.py  # Length and character analysis
-    common_passwords.py     # Blocklist detection
-    pattern_detector.py     # Pattern detection (sequences, repeats, keyboard walks)
-    suggestions.py          # Suggestion mapping and secure password generator
-    strength_evaluator.py   # Combined strength evaluation
-
-  data/
-    common_passwords.txt   # Seed blocklist
-
-  database/
-    __init__.py           # Package init
-    models.py             # SQLAlchemy models (optional v1)
-
-  static/
-    css/
-      style.css           # Custom styles
-    js/
-      script.js           # Frontend JavaScript with real-time analysis
-
-  templates/
-    index.html          # Main interface (Bootstrap 5)
-    about.html          # About page
-    history.html        # Analysis history
-    settings.html       # Application settings
-
-  tests/
-    __init__.py          # Tests package init
-    test_password_checker.py   # Unit tests (11 tests)
-    test_common_passwords.py   # Common password tests (1 test)
-    test_patterns.py            # Pattern detection tests (6 tests)
+├── app.py                     # Flask application and routes
+├── config.py                  # App and SQLite configuration
+├── requirements.txt           # Pinned dependencies
+├── .gitignore                 # Ignored files and folders
+├── analyzer/
+│   ├── __init__.py
+│   ├── password_checker.py    # Length and character-type checks
+│   ├── common_passwords.py    # Normalized blocklist lookup
+│   ├── pattern_detector.py    # Sequences, repeats, keyboard walks
+│   ├── strength_evaluator.py  # Combined scoring & zxcvbn integration
+│   └── suggestions.py         # Suggestion mapping & password generator
+├── data/
+│   └── common_passwords.txt   # Seed common-password blocklist
+├── database/
+│   ├── __init__.py
+│   └── models.py              # SQLAlchemy models & seeding helper
+├── static/
+│   ├── css/
+│   │   └── style.css          # Custom light/dark styling
+│   └── js/
+│       └── script.js          # Real-time local analysis & UI logic
+├── templates/
+│   ├── base.html              # Shared navbar, theme & footer layout
+│   ├── index.html             # Main password checker page
+│   ├── history.html           # Anonymous analysis history page
+│   ├── settings.html          # Theme & feature preferences page
+│   └── about.html             # Project & scoring overview page
+└── tests/
+    ├── __init__.py
+    ├── test_app.py            # Route, privacy & DB schema tests
+    ├── test_common_passwords.py
+    ├── test_password_checker.py
+    ├── test_patterns.py
+    └── test_strength_evaluator.py
 ```
 
-## How the Algorithm Works
+---
 
-The strength evaluation combines multiple signals:
+## Routes
 
-1. **Length** (max 30 points)
-   - 1–7 characters: 10 points (Weak)
-   - 8–11 characters: 20 points (Needs improvement)
-   - 12–14 characters: 25 points
-   - 15+ characters: 30 points
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/` | Main real-time Password Strength Checker UI |
+| `GET` | `/about` | Project overview, scoring guide, and privacy principles |
+| `POST` | `/analyze` | Optional backend evaluation endpoint (never logs/stores passwords) |
+| `GET` | `/history` | Anonymous metadata table (`?format=json` for JSON output) |
+| `GET` / `POST` | `/settings` | View and update theme, suggestions, and generator preferences |
+| `GET` | `/api/generate-password` | Optional random password generator endpoint (`secrets`) |
 
-2. **Character diversity** (max 15 points)
-   - 4/4 character types: 15 points
-   - 3/4 character types: 10 points
-   - 2/4 character types: 5 points
-   - <2 character types: 0 points
+---
 
-3. **Common password penalty** (max 20 points, subtract)
-   - If password matches blocklist: 0 points (automatic downgrade)
-   - Otherwise: full 20 points
+## How the Scoring Algorithm Works
 
-4. **Pattern detection** (max 30 points, subtract penalties)
-   - Sequential letters/numbers: -10 points each
-   - Repeated characters: -5 points
-   - Keyboard walks (qwerty, etc.): -5 points
-   - Repeated substrings: -5 points
-   - Score floored at 0
+Total educational score is clamped to **0–100**:
 
-5. **zxcvbn guessability** (supporting, max 25 points added)
-   - Library-based guess strength assessment
-   - Capped at 25 points to avoid over-reliance
+| Signal | Max Points | Notes |
+| --- | --- | --- |
+| Length | 30 | `<8`: 10, `8–11`: 20, `12–14`: 25, `15+`: 30 |
+| Common-password check | 20 | Blocklist match gets `0` and is forced to **Weak** (score capped at `25`) |
+| Pattern detection | 25 | Penalties for sequential letters/numbers, repeats, repeated substrings, and keyboard walks |
+| Guessability (`zxcvbn` / diversity) | 15 | Supporting unpredictability signal |
+| Character diversity | 10 | Supporting signal only (upper, lower, number, special) |
 
-**Total: 0–100 scale**
+**Classification thresholds:**
+- **Weak (`0–30`):** Short (`<8` chars), common blocklist match, or highly predictable.
+- **Medium (`31–60`):** Moderate resistance with notable weaknesses remaining.
+- **Strong (`61–100`):** Long, unpredictable, and absent from the blocklist.
 
-- **Weak**: 0–30 (common, short, or highly predictable)
-- **Medium**: 31–60 (some resistance but notable weaknesses)
-- **Strong**: 61–100 (long, unpredictable, no common-password match)
+---
 
-## Test Cases
+## Database Schema (SQLite)
 
-All unit tests pass (15 tests):
+No `password` column exists anywhere in the database.
 
-- Empty password returns validation error, not a crash
-- `123456`, `password`, `admin123` are Weak
-- A short random password is likely Weak
-- A long predictable password is flagged as predictable
-- A long random password is a Strong candidate
-- A long passphrase is evaluated as a whole
-- `Hello@123` character analysis matches expected output
-- `abc12345` detects the sequential pattern
-- A short sequence inside a long passphrase is NOT falsely flagged
-- Blocklist normalization (case, whitespace) works
-- Unicode and spaces are handled correctly
-- Example results: `Rahul@123` is Weak/Medium and `River!Cloud7Garden` is a stronger candidate
+- **`common_passwords`:** `id`, `password_hash` (SHA-256), `category`, `risk_level`, `source`, `created_at`
+- **`analysis_history`:** `id`, `session_id`, `password_length`, `has_uppercase`, `has_lowercase`, `has_number`, `has_special_char`, `is_common`, `strength_level`, `created_at`
+- **`application_settings`:** `id`, `session_id`, `theme`, `show_suggestions`, `enable_password_generator`, `created_at`, `updated_at`
 
-## Security Rules (non-negotiable)
+---
 
-1. **The password must NEVER be stored or logged.** This covers the database, server logs, console output, localStorage/sessionStorage/cookies/Flask session, and analytics.
-2. **Analysis happens in the browser (JavaScript) by default.** `/analyze` is an optional backend endpoint that never logs or persists the request body.
-3. **Never add a `password` column to any table.**
-4. **Never send a raw password to an external API.**
-5. **Rate on length, blocklist match, predictable patterns and guessability.** Character-type diversity is only a supporting signal. Do not force composition rules.
+## Security & Privacy Rules
 
-## Limitations (out of scope for v1)
+1. **Passwords are never stored or logged** — not in SQLite, logs, console output, `localStorage`, `sessionStorage`, or cookies.
+2. **Real-time analysis runs in the browser** — typing in the checker triggers zero network requests.
+3. **No raw passwords sent to external APIs.**
+4. **No `password` column** in any database table.
+5. **OWASP & NIST aligned guidance** — emphasizes length and blocklisting over mandatory composition rules.
 
-- HaveIBeenPwned breach check (k-anonymity range API only)
-- Browser extension
-- Multi-language support
-- Configurable policy checker
-- Android app
-- Awareness dashboard
+---
+
+## Test Coverage
+
+Run `pytest -v` to execute all **29 automated tests**, covering:
+- Empty password validation
+- Common passwords (`123456`, `password`, `admin123`, `password123`, `welcome123`, `qwerty`) classified as **Weak**
+- Short random, long predictable, long random, and long passphrase evaluation (`River!Cloud7Garden`)
+- Length boundaries, character analysis, pattern detection, and Unicode/spaces handling
+- Flask routes (`/`, `/about`, `/history`, `/settings`, `/analyze`, `/api/generate-password`)
+- Database schema check confirming no `password` column exists
+- Privacy check confirming `/analyze` never returns raw passwords and `POST /settings` creates no fake history rows
+
+---
+
+## Limitations
+
+- Have I Been Pwned k-anonymity breach check is not included in v1.
+- The local blocklist is a small educational seed list, not a full breach database.
+- Browser extension, configurable policy rules, and multi-language support are out of scope for v1.

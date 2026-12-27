@@ -1,87 +1,67 @@
 """Strength evaluator module.
 
-Combines all analysis results (length, common‑password match, patterns, zxcvbn
-guessability, character diversity) into a final strength level and an
-educational 0–100 score.
+Combines all analysis signals (length, common-password match, predictable
+patterns, zxcvbn guessability, and character diversity) into a final strength
+level (Weak / Medium / Strong) and an educational 0–100 score.
 
-The algorithm is deliberately simple and transparent:
-
-1. **Length** – short passwords are Weak; 8‑11 is Needs improvement; 12+ gives
-   more credit.
-2. **Common password** – an exact match to the blocklist is an automatic
-   negative (major downgrade).
-3. **Predictable patterns** – sequential numbers/letters, repeated chars,
-   keyboard walks also downgrade the score.
-4. **zxcvbn guessability** – the zxcvbn library's guess count is used as a
-   supporting signal (more guesses = higher score).
-5. **Character diversity** – having upper, lower, digits, and special chars
-   provides a small supporting boost.
-
-The final output is a tuple of (strength_level: str, score: int, reasons:
-List[str], suggestions: List[str]).
+Important disclaimer: The score is an educational indicator, not a guaranteed
+probability of resisting an attack.
 """
 
 from __future__ import annotations
 
 from typing import List, Tuple
 
-from analyzer.password_checker import check_length, analyze_chars, is_common, MIN_LENGTH
+from analyzer.password_checker import check_length, analyze_chars, is_common
 from analyzer.pattern_detector import detect_patterns
-from analyzer.suggestions import get_suggestion, generate_secure_password
 
 
-# ---------------------------------------------------------------------------
-# Scoring constants
-# ---------------------------------------------------------------------------
-
-# Base score components
-_BASE_SCORE_LENGTH = 30   # max for length alone
-_BASE_SCORE_DIVERSITY = 15  # max for having all 4 character types
-_BASE_SCORE_PATTERNS = 30   # max for absence of bad patterns
-_BASE_SCORE_COMMON = 20     # max for not being a common password
+# Scoring weights (0–100 total)
+_BASE_SCORE_PATTERNS = 25
+_BASE_SCORE_COMMON = 20
 
 # Penalties
-_PENALTY_COMMON = 20        # automatic downgrade if password is common
-_PENALTY_SEQUENCES = 15     # penalty for sequential patterns
-_PENALTY_REPEATS = 10       # penalty for repeated characters
-_PENALTY_KEYBOARD_WALK = 10 # penalty for keyboard walks
+_PENALTY_SEQUENCES = 12
+_PENALTY_REPEATS = 8
+_PENALTY_KEYBOARD_WALK = 10
+_PENALTY_REPEATED_SUBSTR = 6
 
-# Score floors/ceilings
-_SCORE_WEAK_MAX = 30        # anything ≤30 is Weak
-_SCORE_MEDIUM_MAX = 60      # anything ≤60 is Medium
+# Classification thresholds (aligned between backend and frontend)
+SCORE_WEAK_MAX = 30
+SCORE_MEDIUM_MAX = 60
 
 
 def _score_length(length: int) -> int:
-    """Return the length portion of the score (0‑30)."""
+    """Return the length portion of the score (0–30)."""
     if length <= 7:
-        return 10   # very short
+        return 10
     elif length <= 11:
-        return 20   # Needs improvement band
+        return 20
     elif length <= 14:
-        return 25   # 12‑14 band
+        return 25
     else:
-        return 30   # 15+ band
+        return 30
 
 
-def _score_diversity(has_upper: bool, has_lower: bool, has_number: bool,
-                     has_special: bool) -> int:
-    """Return the diversity portion of the score (0‑15)."""
+def _score_diversity(
+    has_upper: bool,
+    has_lower: bool,
+    has_number: bool,
+    has_special: bool,
+) -> int:
+    """Return the supporting character-diversity portion (0–10)."""
     types_present = sum([has_upper, has_lower, has_number, has_special])
     if types_present >= 4:
-        return 15
-    elif types_present >= 3:
         return 10
-    elif types_present >= 2:
-        return 5
-    else:
-        return 0
+    elif types_present == 3:
+        return 7
+    elif types_present == 2:
+        return 4
+    return 0
 
 
 def _score_patterns(patterns: dict) -> int:
-    """Return the patterns portion of the score (0‑30).
-
-    Starts at 30 and subtracts penalties for detected issues.
-    """
+    """Return the pattern score (0–25), subtracting penalties for issues."""
     score = _BASE_SCORE_PATTERNS
     if patterns.get("has_sequential_letters"):
         score -= _PENALTY_SEQUENCES
@@ -92,42 +72,43 @@ def _score_patterns(patterns: dict) -> int:
     if patterns.get("has_keyboard_walk"):
         score -= _PENALTY_KEYBOARD_WALK
     if patterns.get("has_repeated_substring"):
-        score -= 5
+        score -= _PENALTY_REPEATED_SUBSTR
     return max(score, 0)
 
 
 def _score_common(is_common_flag: bool) -> int:
-    """Return the common‑password portion of the score (0‑20).
+    """Return the common-password score (0–20)."""
+    return 0 if is_common_flag else _BASE_SCORE_COMMON
 
-    If the password is common, the score is clipped to the Weak range.
-    """
-    if is_common_flag:
-        return 0
-    return _BASE_SCORE_COMMON
+
+def _score_zxcvbn(password: str) -> Tuple[int, int | None]:
+    """Return (mapped_score_0_to_15, raw_zxcvbn_0_to_4_or_None)."""
+    try:
+        from zxcvbn import zxcvbn as zxcvbn_eval
+
+        result = zxcvbn_eval(password)
+        raw_score = int(result.get("score", 0))
+        # Map 0–4 -> 0–15 as a supporting guessability signal
+        mapped = {0: 0, 1: 4, 2: 8, 3: 12, 4: 15}.get(raw_score, 0)
+        return mapped, raw_score
+    except Exception:
+        return 5, None
 
 
 def evaluate(password: str) -> Tuple[str, int, List[str], List[str]]:
-    """Evaluate *password* and return (strength_level, score, reasons, suggestions).
-
-    The return tuple contains:
-
-    - ``strength_level``: one of ``"Weak"``, ``"Medium"``, ``"Strong"``.
-    - ``score``: an integer 0‑100 representing the educational score.
-    - ``reasons``: a list of short strings explaining why the score is what
-      it is.
-    - ``suggestions``: a list of suggestion strings the user can act on.
-    """
+    """Evaluate *password* and return ``(strength_level, score, reasons, suggestions)``."""
     if not password:
-        return ("Weak", 0,
-                ["Empty password entered"],
-                ["Enter a password to get strength feedback"])
+        return (
+            "Weak",
+            0,
+            ["Empty password entered"],
+            ["Enter a password to get strength feedback."],
+        )
 
-    # --- Length analysis ---
     length_info = check_length(password)
-    length = length_info["length"]
+    length = int(length_info["length"])
     len_score = _score_length(length)
 
-    # --- Character analysis ---
     char_info = analyze_chars(password)
     div_score = _score_diversity(
         char_info["has_uppercase"],
@@ -136,105 +117,90 @@ def evaluate(password: str) -> Tuple[str, int, List[str], List[str]]:
         char_info["has_special"],
     )
 
-    # --- Common password check ---
     common_flag = is_common(password)
     common_score = _score_common(common_flag)
 
-    # --- Pattern detection ---
     patterns = detect_patterns(password)
     pat_score = _score_patterns(patterns)
 
-    # --- zxcvbn guessability (supporting signal) ---
-    try:
-        import zxcvbn
-        zxcvbn_result = zxcvbn.password_strength(password, [])
-        # zxcvbn returns (strength, dict); strength is 0‑4
-        zxcvbn_score = min(zxcvbn_result[0] * 25, 25)  # map 0‑4 → 0‑100, cap at 25
-    except Exception:
-        # If zxcvbn isn't available or fails, treat as neutral
-        zxcvbn_score = 10
+    zxcvbn_score, raw_zxcvbn = _score_zxcvbn(password)
 
-    # --- Compute total score ---
     total_score = len_score + div_score + common_score + pat_score + zxcvbn_score
-    total_score = min(max(total_score, 0), 100)  # clamp to 0‑100
+    total_score = min(max(total_score, 0), 100)
 
-    # --- Determine strength level ---
+    # Hard security rule: common blocklist matches are always Weak
     if common_flag:
-        # Common password always at least Weak, often lower
-        if total_score <= _SCORE_WEAK_MAX:
-            level = "Weak"
-        elif total_score <= _SCORE_MEDIUM_MAX:
-            level = "Medium"
-        else:
-            level = "Strong"
-    elif total_score <= _SCORE_WEAK_MAX:
+        total_score = min(total_score, 25)
         level = "Weak"
-    elif total_score <= _SCORE_MEDIUM_MAX:
+    elif length < 8:
+        total_score = min(total_score, SCORE_WEAK_MAX)
+        level = "Weak"
+    elif total_score <= SCORE_WEAK_MAX:
+        level = "Weak"
+    elif total_score <= SCORE_MEDIUM_MAX:
         level = "Medium"
     else:
         level = "Strong"
 
-    # --- Gather reasons ---
+    # Build clear, NIST-aligned reasons
     reasons: List[str] = []
+    if length < 8:
+        reasons.append("Very short password (under 8 characters)")
+    elif length < 12:
+        reasons.append("Moderate length (8–11 characters); longer is stronger")
+    else:
+        reasons.append(f"Good length ({length} characters)")
 
-    if length <= 7:
-        reasons.append("very short")
     if common_flag:
-        reasons.append("commonly used password")
+        reasons.append("Matches a commonly used password in the blocklist")
     if patterns.get("has_sequential_letters"):
-        reasons.append("predictable letter sequence")
+        reasons.append("Contains a predictable letter sequence")
     if patterns.get("has_sequential_numbers"):
-        reasons.append("predictable number sequence")
+        reasons.append("Contains a predictable number sequence")
     if patterns.get("has_repeated_chars"):
-        reasons.append("repeated characters")
+        reasons.append("Contains repeated characters")
+    if patterns.get("has_repeated_substring"):
+        reasons.append("Contains a repeated substring pattern")
     if patterns.get("has_keyboard_walk"):
-        reasons.append("keyboard pattern walk")
-    if not char_info["has_uppercase"]:
-        reasons.append("no uppercase letter")
-    if not char_info["has_lowercase"]:
-        reasons.append("no lowercase letter")
-    if not char_info["has_number"]:
-        reasons.append("no number")
-    if not char_info["has_special"]:
-        reasons.append("no special character")
-    if not patterns.get("has_sequential_letters") and not patterns.get("has_sequential_numbers") and not patterns.get("has_repeated_chars") and not patterns.get("has_keyboard_walk"):
-        reasons.append("no major predictable patterns")
+        reasons.append("Contains a keyboard walk pattern (e.g., qwerty)")
 
-    # --- Gather suggestions ---
+    if raw_zxcvbn is not None:
+        if raw_zxcvbn <= 1:
+            reasons.append("Low resistance to guessing")
+        elif raw_zxcvbn == 2:
+            reasons.append("Moderate resistance to guessing")
+        else:
+            reasons.append("Higher resistance to guessing")
+
+    if not any(
+        patterns.get(k)
+        for k in (
+            "has_sequential_letters",
+            "has_sequential_numbers",
+            "has_repeated_chars",
+            "has_repeated_substring",
+            "has_keyboard_walk",
+        )
+    ) and not common_flag:
+        reasons.append("No major predictable patterns detected")
+
+    # Build actionable suggestions
     suggestions: List[str] = []
-
-    if length <= 7:
-        suggestions.append("use a longer password or passphrase")
     if common_flag:
-        suggestions.append("avoid commonly used passwords")
-    if patterns.get("has_sequential_letters"):
-        suggestions.append("avoid sequential letters")
-    if patterns.get("has_sequential_numbers"):
-        suggestions.append("avoid sequential numbers")
-    if patterns.get("has_repeated_chars"):
-        suggestions.append("avoid repeated characters")
+        suggestions.append("Avoid commonly used passwords; choose something unique.")
+    if length < 12:
+        suggestions.append("Use a longer password or passphrase (12+ characters recommended).")
+    if patterns.get("has_sequential_letters") or patterns.get("has_sequential_numbers"):
+        suggestions.append("Avoid sequential letters or numbers (e.g., abc, 12345).")
+    if patterns.get("has_repeated_chars") or patterns.get("has_repeated_substring"):
+        suggestions.append("Avoid repeated characters or repeated patterns.")
     if patterns.get("has_keyboard_walk"):
-        suggestions.append("avoid keyboard pattern walks (e.g. qwerty)")
-    if not char_info["has_uppercase"]:
-        suggestions.append("add uppercase letters")
-    if not char_info["has_lowercase"]:
-        suggestions.append("add lowercase letters")
-    if not char_info["has_number"]:
-        suggestions.append("add numbers")
-    if not char_info["has_special"]:
-        suggestions.append("add special characters")
-    if not any(patterns.get(k) for k in [
-        "has_sequential_letters", "has_sequential_numbers",
-        "has_repeated_chars", "has_keyboard_walk", "has_repeated_substring"
-    ]):
-        suggestions.append("choose a less predictable combination")
+        suggestions.append("Avoid keyboard walks such as qwerty or asdfgh.")
+    if raw_zxcvbn is not None and raw_zxcvbn <= 2 and not common_flag:
+        suggestions.append("Use a more unpredictable combination of unrelated words.")
+    if not suggestions:
+        suggestions.append("Strong candidate! Consider using a password manager to store it safely and avoid reusing it.")
 
-    # Deduplicate suggestions while preserving order
-    seen = set()
-    deduped = []
-    for s in suggestions:
-        if s not in seen:
-            deduped.append(s)
-            seen.add(s)
-
+    # Deduplicate preserving order
+    deduped = list(dict.fromkeys(suggestions))
     return (level, total_score, reasons, deduped)

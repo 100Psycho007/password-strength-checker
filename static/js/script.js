@@ -1,88 +1,34 @@
 /**
- * Password Strength Checker – Frontend JavaScript
+ * Password Strength Checker – Real-Time Client-Side Analysis
  *
- * Handles:
- *   - Password show/hide toggle
- *   - Real‑time strength analysis without server round‑trip
- *   - Display of per‑check results (length, common‑password, patterns)
- *   - Display of suggestions
- *   - Input clearing (removes previous analysis)
- *
- * Design notes:
- *   - All analysis happens locally in the browser.
- *   - The password is never sent to the server in raw form (only its
- *     analysis results are optionally POSTed to /analyze if the backend is
- *     configured, but the UI never displays or logs the raw password).
- *   - Clearing the input removes the previous analysis UI.
+ * Security notes:
+ * - Analysis runs 100% locally in the browser; no password is sent over the network.
+ * - Passwords are never logged to the console or stored in localStorage,
+ *   sessionStorage, or cookies.
+ * - Score thresholds match the Flask backend:
+ *     0–30  : Weak
+ *     31–60 : Medium
+ *     61–100: Strong
  */
 
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("password-form");
   const passwordInput = document.getElementById("password");
   const toggleBtn = document.getElementById("toggle-password");
-  const analyzeBtn = document.getElementById("analyze-btn");
-  const strengthResult = document.getElementById("strength-result");
+  const clearBtn = document.getElementById("clear-btn");
+  const generateBtn = document.getElementById("generate-btn");
+  const validationMsg = document.getElementById("validation-msg");
+
+  const resultSection = document.getElementById("result-section");
+  const strengthBadge = document.getElementById("strength-badge");
+  const strengthBar = document.getElementById("strength-bar");
+  const scoreValue = document.getElementById("score-value");
+  const checksGrid = document.getElementById("checks-grid");
+  const reasonsSection = document.getElementById("reasons-section");
+  const reasonsList = document.getElementById("reasons-list");
   const suggestionsList = document.getElementById("suggestions-list");
 
-  let visible = false;
-
-  // --- Show/hide password toggle ---
-  toggleBtn.addEventListener("click", () => {
-    const type =
-      passwordInput.getAttribute("type") === "password" ? "text" : "password";
-    passwordInput.setAttribute("type", type);
-    visible = type === "text";
-    toggleBtn.textContent = visible ? "Hide" : "Show";
-  });
-
-  // --- Clear previous analysis when input changes ---
-  let timeoutId = null;
-  passwordInput.addEventListener("input", () => {
-    clearTimeout(timeoutId);
-    timeoutId = setTimeout(() => {
-      // Remove previous analysis after a short delay
-      strengthResult.classList.add("d-none");
-      suggestionsList.innerHTML = "";
-    }, 100);
-  });
-
-  // --- Analyze button click ---
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-
-    const password = passwordInput.value;
-    if (!password) {
-      return;
-    }
-
-    // Perform local analysis
-    const analysis = analyzePasswordLocal(password);
-
-    // Display results
-    displayAnalysis(analysis, password);
-
-    // Optionally POST to backend (optional endpoint, never logs password)
-    // await analyzeBackend(password);
-  });
-});
-
-/**
- * analyzePasswordLocal – Run all local checks on the password string.
- * Returns a structured result that the UI can render.
- */
-function analyzePasswordLocal(password) {
-  // Length check
-  const length = password.length;
-  const minLen = 8;
-
-  // Character analysis
-  const hasUpper = /[A-Z]/.test(password);
-  const hasLower = /[a-z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
-  const hasSpecial = /[!@#$%^&*()\-_=+{}[\]|;:'",.<>/?`~]/.test(password);
-
-  // Common password detection (simplified blocklist)
-  const commonWords = [
+  const COMMON_PASSWORDS = new Set([
     "123456",
     "password",
     "123456789",
@@ -90,241 +36,273 @@ function analyzePasswordLocal(password) {
     "admin",
     "password123",
     "welcome",
-  ];
-  const lowerPwd = password.toLowerCase().trim();
-  const isCommon = commonWords.includes(lowerPwd);
+    "admin123",
+    "welcome123",
+  ]);
 
-  // Pattern detection
-  let hasSeqLetters = false;
-  let hasSeqNumbers = false;
-  let hasRepeats = false;
-  let hasKeyboardWalk = false;
+  function toggleVisibility() {
+    const showing = passwordInput.type === "text";
+    passwordInput.type = showing ? "password" : "text";
+    toggleBtn.textContent = showing ? "Show" : "Hide";
+    toggleBtn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+  }
 
-  // Simple sequential number check (123456 pattern)
-  const seqNumPattern = /(012|123|234|345|456|567|678|789|890)/;
-  hasSeqNumbers = seqNumPattern.test(password);
+  function clearAll() {
+    passwordInput.value = "";
+    passwordInput.type = "password";
+    toggleBtn.textContent = "Show";
+    toggleBtn.setAttribute("aria-label", "Show password");
+    validationMsg.classList.add("d-none");
+    resultSection.classList.add("d-none");
+    checksGrid.innerHTML = "";
+    reasonsList.innerHTML = "";
+    if (suggestionsList) suggestionsList.innerHTML = "";
+  }
 
-  // Simple sequential letter check (abc pattern)
-  const seqLetterPattern =
-    /(abc|bcd|cde|def|efg|fgh|ghi|hij|ijk|jkl|klm|lmn|mno|nop|opq|pqr|qrs|rst|stu|tuv|uvw|vwx|wxy|xyz)/i;
-  hasSeqLetters = seqLetterPattern.test(password);
-
-  // Repeated characters (4+ times)
-  const repeatPattern = /(.)\1{3,}/;
-  hasRepeats = repeatPattern.test(password);
-
-  // Keyboard walk check
-  const keyboardWalks = ["qwerty", "asdfgh", "zxcvbn"];
-  hasKeyboardWalk = keyboardWalks.some((walk) =>
-    password.toLowerCase().includes(walk),
-  );
-
-  // Determine strength level and score
-  let strengthLevel = "Weak";
-  let score = 0;
-  const reasons = [];
-  const suggestions = [];
-
-  // Length contribution
-  if (length >= 12) {
-    score += 30;
-    strengthLevel = "Strong";
-  } else if (length >= 8) {
-    score += 20;
-    if (strengthLevel !== "Strong") {
-      strengthLevel = "Medium";
+  function generateSecurePassword(length = 16) {
+    const alphabet =
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+";
+    const bytes = new Uint32Array(length);
+    window.crypto.getRandomValues(bytes);
+    let result = "";
+    for (let i = 0; i < length; i++) {
+      result += alphabet[bytes[i] % alphabet.length];
     }
-  } else if (length >= 7) {
-    score += 10;
-    strengthLevel = "Medium";
-  } else {
-    score += 0;
-    strengthLevel = "Weak";
+    return result;
   }
 
-  // Common password penalty
-  if (isCommon) {
-    score -= 20;
-    reasons.push("Commonly used password");
-    suggestions.push("Avoid commonly used passwords");
+  function detectPatterns(password) {
+    const lower = password.toLowerCase();
+    const seqDigits = /(012|123|234|345|456|567|678|789|890)/;
+    const seqLetters =
+      /(abc|bcd|cde|def|efg|fgh|ghi|hij|ijk|jkl|klm|lmn|mno|nop|opq|pqr|qrs|rst|stu|tuv|uvw|vwx|wxy|xyz)/i;
+    const repeats = /(.)\1{3,}/;
+    const repeatedSubstr = /(.{2,})\1+/i;
+    const keyboardWalks = ["qwerty", "asdfgh", "zxcvbn", "qwert", "12345"];
+
+    return {
+      hasSeqNumbers: seqDigits.test(password),
+      hasSeqLetters: seqLetters.test(password),
+      hasRepeats: repeats.test(password),
+      hasRepeatedSubstr: repeatedSubstr.test(password),
+      hasKeyboardWalk: keyboardWalks.some((w) => lower.includes(w)),
+    };
   }
 
-  // Diversity boost
-  const diversityCount = [hasUpper, hasLower, hasNumber, hasSpecial].filter(
-    Boolean,
-  ).length;
-  if (diversityCount >= 4) {
-    score += 15;
-  } else if (diversityCount >= 3) {
-    score += 10;
-  } else if (diversityCount >= 2) {
-    score += 5;
-  }
+  function analyzePasswordLocal(password) {
+    const length = password.length;
+    const hasUpper = /\p{Lu}/u.test(password) || /[A-Z]/.test(password);
+    const hasLower = /\p{Ll}/u.test(password) || /[a-z]/.test(password);
+    const hasNumber = /\p{N}/u.test(password) || /[0-9]/.test(password);
+    const hasSpecial = /[^\p{L}\p{N}]/u.test(password);
+    const isCommon = COMMON_PASSWORDS.has(password.trim().toLowerCase());
+    const patterns = detectPatterns(password);
 
-  // Pattern penalties
-  if (hasSeqLetters || hasSeqNumbers) {
-    score -= 10;
-    reasons.push("Predictable sequence");
-    if (!suggestions.includes("Avoid sequential numbers or letters")) {
-      suggestions.push("Avoid sequential numbers or letters");
-    }
-  }
-  if (hasRepeats) {
-    score -= 5;
-    reasons.push("Repeated characters");
-    if (!suggestions.includes("Avoid predictable repetitions")) {
-      suggestions.push("Avoid predictable repetitions");
-    }
-  }
-  if (hasKeyboardWalk) {
-    score -= 5;
-    reasons.push("Keyboard pattern walk");
-    if (!suggestions.includes("Avoid keyboard pattern walks")) {
-      suggestions.push("Avoid keyboard pattern walks (e.g. qwerty)");
-    }
-  }
+    // 1. Length score (0–30)
+    let lenScore = 0;
+    if (length >= 15) lenScore = 30;
+    else if (length >= 12) lenScore = 25;
+    else if (length >= 8) lenScore = 20;
+    else lenScore = 10;
 
-  // Ensure score stays in 0-100 range
-  score = Math.max(0, Math.min(100, score));
+    // 2. Character diversity (supporting, 0–10)
+    const diversityCount = [hasUpper, hasLower, hasNumber, hasSpecial].filter(Boolean).length;
+    const divScore =
+      diversityCount >= 4 ? 10 : diversityCount === 3 ? 7 : diversityCount === 2 ? 4 : 0;
 
-  // Adjust strength level based on final score
-  if (score >= 80) {
-    strengthLevel = "Strong";
-  } else if (score >= 50) {
-    strengthLevel = "Medium";
-  } else {
-    strengthLevel = "Weak";
-  }
+    // 3. Common-password credit (0 or 20)
+    const commonScore = isCommon ? 0 : 20;
 
-  // If common password, lower the level at least to Weak
-  if (isCommon) {
-    if (strengthLevel !== "Weak") {
+    // 4. Predictable pattern score (0–25)
+    let patScore = 25;
+    if (patterns.hasSeqLetters) patScore -= 12;
+    if (patterns.hasSeqNumbers) patScore -= 12;
+    if (patterns.hasRepeats) patScore -= 8;
+    if (patterns.hasKeyboardWalk) patScore -= 10;
+    if (patterns.hasRepeatedSubstr) patScore -= 6;
+    patScore = Math.max(patScore, 0);
+
+    // 5. Simple unpredictability estimate (unique-char ratio + length bonus, 0–15)
+    const uniqueCount = new Set(password).size;
+    const uniqueRatio = length > 0 ? uniqueCount / length : 0;
+    let guessScore = Math.round(Math.min(15, uniqueRatio * 10 + (length >= 14 ? 5 : length >= 10 ? 3 : 0)));
+
+    let score = Math.min(100, Math.max(0, lenScore + divScore + commonScore + patScore + guessScore));
+
+    // Hard rules matching backend
+    let strengthLevel = "Weak";
+    if (isCommon) {
+      score = Math.min(score, 25);
       strengthLevel = "Weak";
+    } else if (length < 8) {
+      score = Math.min(score, 30);
+      strengthLevel = "Weak";
+    } else if (score <= 30) {
+      strengthLevel = "Weak";
+    } else if (score <= 60) {
+      strengthLevel = "Medium";
+    } else {
+      strengthLevel = "Strong";
     }
+
+    // Reasons
+    const reasons = [];
+    if (length < 8) reasons.push("Very short password (under 8 characters).");
+    else if (length < 12) reasons.push("Moderate length (8–11 characters); longer is stronger.");
+    else reasons.push(`Good length (${length} characters).`);
+
+    if (isCommon) reasons.push("Matches a commonly used password in the blocklist.");
+    if (patterns.hasSeqLetters) reasons.push("Contains a predictable letter sequence.");
+    if (patterns.hasSeqNumbers) reasons.push("Contains a predictable number sequence.");
+    if (patterns.hasRepeats) reasons.push("Contains repeated characters.");
+    if (patterns.hasRepeatedSubstr) reasons.push("Contains a repeated substring pattern.");
+    if (patterns.hasKeyboardWalk) reasons.push("Contains a keyboard walk pattern (e.g., qwerty).");
+
+    const anyPattern = Object.values(patterns).some(Boolean);
+    if (!anyPattern && !isCommon) {
+      reasons.push("No major predictable patterns detected.");
+    }
+
+    // Suggestions
+    const suggestions = [];
+    if (isCommon) suggestions.push("Avoid commonly used passwords; choose something unique.");
+    if (length < 12) suggestions.push("Use a longer password or passphrase (12+ characters recommended).");
+    if (patterns.hasSeqLetters || patterns.hasSeqNumbers)
+      suggestions.push("Avoid sequential letters or numbers (e.g., abc, 12345).");
+    if (patterns.hasRepeats || patterns.hasRepeatedSubstr)
+      suggestions.push("Avoid repeated characters or repeated patterns.");
+    if (patterns.hasKeyboardWalk)
+      suggestions.push("Avoid keyboard walks such as qwerty or asdfgh.");
+    if (strengthLevel === "Medium" && suggestions.length === 0)
+      suggestions.push("Add more length or unrelated words to increase unpredictability.");
+    if (suggestions.length === 0)
+      suggestions.push("Strong candidate! Store it in a password manager and avoid reusing it.");
+
+    return {
+      length,
+      hasUpper,
+      hasLower,
+      hasNumber,
+      hasSpecial,
+      isCommon,
+      patterns,
+      anyPattern,
+      score,
+      strengthLevel,
+      reasons,
+      suggestions: [...new Set(suggestions)],
+    };
   }
 
-  return {
-    length,
-    hasUpper,
-    hasLower,
-    hasNumber,
-    hasSpecial,
-    isCommon,
-    strengthLevel,
-    score,
-    reasons,
-    suggestions,
-    hasSeqLetters,
-    hasSeqNumbers,
-    hasRepeats,
-    hasKeyboardWalk,
-  };
-}
-
-/**
- * displayAnalysis – Render the analysis results in the UI.
- */
-function displayAnalysis(analysis, password) {
-  const {
-    length,
-    hasUpper,
-    hasLower,
-    hasNumber,
-    hasSpecial,
-    isCommon,
-    strengthLevel,
-    score,
-    reasons,
-    suggestions,
-    hasSeqLetters,
-    hasSeqNumbers,
-    hasRepeats,
-    hasKeyboardWalk,
-  } = analysis;
-
-  // Update strength indicator
-  const strengthClasses = {
-    Strong: "bg-success",
-    Medium: "bg-warning text-dark",
-    Weak: "bg-danger",
-  };
-
-  strengthResult.removeAttribute("class");
-  strengthResult.classList.add("alert", strengthClasses[strengthLevel]);
-  strengthResult.setAttribute("role", "alert");
-
-  // Update score text
-  const scoreText = strengthResult.querySelector(".score-text");
-  if (scoreText) {
-    scoreText.textContent = `${score}`;
-  } else {
-    const span = document.createElement("span");
-    span.className = "score-text";
-    span.textContent = `${score}`;
-    strengthResult.appendChild(span);
+  function renderCheck(label, value, ok) {
+    const div = document.createElement("div");
+    div.className = `check-item ${ok ? "pass" : "warn"}`;
+    const left = document.createElement("span");
+    left.textContent = label;
+    const right = document.createElement("strong");
+    right.textContent = value;
+    div.appendChild(left);
+    div.appendChild(right);
+    return div;
   }
 
-  // Update strength level text
-  const levelText = strengthResult.querySelector(".strength-level");
-  if (levelText) {
-    levelText.textContent = strengthLevel;
-  } else {
-    const span = document.createElement("span");
-    span.className = "strength-level";
-    span.textContent = strengthLevel;
-    strengthResult.appendChild(span);
+  function renderAnalysis(password, showEmptyError = false) {
+    if (!password) {
+      resultSection.classList.add("d-none");
+      if (showEmptyError) {
+        validationMsg.classList.remove("d-none");
+      } else {
+        validationMsg.classList.add("d-none");
+      }
+      return;
+    }
+
+    validationMsg.classList.add("d-none");
+    const result = analyzePasswordLocal(password);
+
+    const badgeMap = {
+      Strong: "text-bg-success",
+      Medium: "text-bg-warning",
+      Weak: "text-bg-danger",
+    };
+    const barMap = {
+      Strong: "bg-success",
+      Medium: "bg-warning",
+      Weak: "bg-danger",
+    };
+
+    strengthBadge.className = `badge fs-6 ${badgeMap[result.strengthLevel]}`;
+    strengthBadge.textContent = result.strengthLevel;
+    scoreValue.textContent = String(result.score);
+
+    strengthBar.className = `progress-bar ${barMap[result.strengthLevel]}`;
+    strengthBar.style.width = `${result.score}%`;
+    strengthBar.setAttribute("aria-valuenow", String(result.score));
+
+    checksGrid.innerHTML = "";
+    checksGrid.appendChild(
+      renderCheck("Length", `${result.length} chars`, result.length >= 12)
+    );
+    checksGrid.appendChild(
+      renderCheck("Common List", result.isCommon ? "Matched" : "Passed", !result.isCommon)
+    );
+    checksGrid.appendChild(
+      renderCheck("Patterns", result.anyPattern ? "Review" : "Clear", !result.anyPattern)
+    );
+    checksGrid.appendChild(
+      renderCheck("Uppercase", result.hasUpper ? "Yes" : "No", result.hasUpper)
+    );
+    checksGrid.appendChild(
+      renderCheck("Lowercase", result.hasLower ? "Yes" : "No", result.hasLower)
+    );
+    checksGrid.appendChild(
+      renderCheck("Numbers", result.hasNumber ? "Yes" : "No", result.hasNumber)
+    );
+    checksGrid.appendChild(
+      renderCheck("Special", result.hasSpecial ? "Yes" : "No", result.hasSpecial)
+    );
+
+    reasonsList.innerHTML = "";
+    result.reasons.forEach((reason) => {
+      const li = document.createElement("li");
+      li.textContent = reason;
+      reasonsList.appendChild(li);
+    });
+    reasonsSection.classList.remove("d-none");
+
+    if (suggestionsList) {
+      suggestionsList.innerHTML = "";
+      result.suggestions.forEach((tip) => {
+        const li = document.createElement("li");
+        li.className = "list-group-item small";
+        li.textContent = tip;
+        suggestionsList.appendChild(li);
+      });
+    }
+
+    resultSection.classList.remove("d-none");
   }
 
-  // Update per-check results
-  const resultsContainer = strengthResult.querySelector(".per-check-results");
-  if (resultsContainer) {
-    resultsContainer.innerHTML = `
-            <div class="row">
-                <div class="col-6"><strong>Length:</strong> ${length}</div>
-                <div class="col-6"><strong>Score:</strong> ${score}</div>
-            </div>
-            <div class="row mt-2">
-                <div class="col-6"><strong>Uppercase:</strong> ${hasUpper ? "Yes" : "No"}</div>
-                <div class="col-6"><strong>Lowercase:</strong> ${hasLower ? "Yes" : "No"}</div>
-            </div>
-            <div class="row mt-2">
-                <div class="col-6"><strong>Numbers:</strong> ${hasNumber ? "Yes" : "No"}</div>
-                <div class="col-6"><strong>Special chars:</strong> ${hasSpecial ? "Yes" : "No"}</div>
-            </div>
-            ${isCommon ? '<div class="row mt-2"><div class="col-12"><strong>⚠ Common password detected!</strong></div></div>' : ""}
-            ${hasSeqLetters ? '<div class="row mt-2"><div class="col-12"><strong>⚠ Sequential letters detected</strong></div></div>' : ""}
-            ${hasSeqNumbers ? '<div class="row mt-2"><div class="col-12"><strong>⚠ Sequential numbers detected</strong></div></div>' : ""}
-            ${hasRepeats ? '<div class="row mt-2"><div class="col-12"><strong>⚠ Repeated characters detected</strong></div></div>' : ""}
-            ${hasKeyboardWalk ? '<div class="row mt-2"><div class="col-12"><strong>⚠ Keyboard pattern walk detected</strong></div></div>' : ""}
-        `;
-  } else {
-    // Insert results if container doesn't exist
-    strengthResult.innerHTML += `
-            <div class="per-check-results mt-3 small">
-                <div class="row"><strong>Length:</strong> ${length}</div>
-                <div class="row"><strong>Uppercase:</strong> ${hasUpper ? "Yes" : "No"}</div>
-                <div class="row"><strong>Lowercase:</strong> ${hasLower ? "Yes" : "No"}</div>
-                <div class="row"><strong>Numbers:</strong> ${hasNumber ? "Yes" : "No"}</div>
-                <div class="row"><strong>Special chars:</strong> ${hasSpecial ? "Yes" : "No"}</div>
-                ${isCommon ? '<div class="row"><strong>⚠ Common password detected!</strong></div>' : ""}
-                ${hasSeqLetters ? '<div class="row"><strong>⚠ Sequential letters detected</strong></div>' : ""}
-                ${hasSeqNumbers ? '<div class="row"><strong>⚠ Sequential numbers detected</strong></div>' : ""}
-                ${hasRepeats ? '<div class="row"><strong>⚠ Repeated characters detected</strong></div>' : ""}
-                ${hasKeyboardWalk ? '<div class="row"><strong>⚠ Keyboard pattern walk detected</strong></div>' : ""}
-            </div>
-        `;
-  }
+  toggleBtn.addEventListener("click", toggleVisibility);
+  clearBtn.addEventListener("click", clearAll);
 
-  // Update suggestions list
-  suggestionsList.innerHTML = "";
-  const uniqueSuggestions = [...new Set(suggestions)];
-  uniqueSuggestions.forEach((suggestion) => {
-    const li = document.createElement("li");
-    li.className = "list-item";
-    li.textContent = suggestion;
-    suggestionsList.appendChild(li);
+  passwordInput.addEventListener("input", () => {
+    renderAnalysis(passwordInput.value, false);
   });
 
-  // Show the result
-  strengthResult.classList.remove("d-none");
-}
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    renderAnalysis(passwordInput.value, true);
+  });
+
+  if (generateBtn) {
+    generateBtn.addEventListener("click", () => {
+      const generated = generateSecurePassword(16);
+      passwordInput.value = generated;
+      passwordInput.type = "text";
+      toggleBtn.textContent = "Hide";
+      toggleBtn.setAttribute("aria-label", "Hide password");
+      renderAnalysis(generated, false);
+    });
+  }
+});
