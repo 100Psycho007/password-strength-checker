@@ -50,4 +50,33 @@ def get_length_band(length: int) -> str:
     return "Weak"
 
 
-__all__ = ["check_length", "get_length_band", "MIN_LENGTH", "MAX_LENGTH"]
+def analyze_chars(password: str) -> Dict[str, bool]:
+    """Return character type analysis for *password*.
+
+    For `password` ``Hello@123`` the result is::
+
+        {
+            "has_uppercase": True,
+            "has_lowercase": True,
+            "has_number": True,
+            "has_special": True,
+        }
+    """
+    return {
+        "has_uppercase": any(c.isupper() for c in password),
+        "has_lowercase": any(c.islower() for c in password),
+        "has_number": any(c.isdigit() for c in password),
+        "has_special": any(not c.isalnum() for c in password),
+    }
+
+
+def is_common(password: str) -> bool:
+    """Return ``True`` if *password* is a common password.
+
+    Uses the :func:`analyzer.common_passwords.is_common` check.
+    """
+    from analyzer.common_passwords import is_common as _is_common
+    return _is_common(password)
+
+
+__all__ = ["check_length", "get_length_band", "analyze_chars", "is_common", "MIN_LENGTH", "MAX_LENGTH"]
