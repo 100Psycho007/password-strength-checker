@@ -128,6 +128,17 @@ def evaluate(password: str) -> Tuple[str, int, List[str], List[str]]:
     total_score = len_score + div_score + common_score + pat_score + zxcvbn_score
     total_score = min(max(total_score, 0), 100)
 
+    any_pattern = any(
+        patterns.get(k)
+        for k in (
+            "has_sequential_letters",
+            "has_sequential_numbers",
+            "has_repeated_chars",
+            "has_repeated_substring",
+            "has_keyboard_walk",
+        )
+    )
+
     # Hard security rule: common blocklist matches are always Weak
     if common_flag:
         total_score = min(total_score, 25)
@@ -135,6 +146,9 @@ def evaluate(password: str) -> Tuple[str, int, List[str], List[str]]:
     elif length < 8:
         total_score = min(total_score, SCORE_WEAK_MAX)
         level = "Weak"
+    elif any_pattern and length < 12:
+        total_score = min(total_score, 58)
+        level = "Weak" if total_score <= SCORE_WEAK_MAX else "Medium"
     elif total_score <= SCORE_WEAK_MAX:
         level = "Weak"
     elif total_score <= SCORE_MEDIUM_MAX:

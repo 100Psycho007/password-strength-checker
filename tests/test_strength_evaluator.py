@@ -44,6 +44,13 @@ def test_long_passphrase_is_strong():
     assert score > 60
 
 
+def test_rahul_123_is_not_strong():
+    level, score, reasons, _ = evaluate("Rahul@123")
+    assert level in ("Weak", "Medium")
+    assert score <= 58
+    assert any("sequence" in r.lower() for r in reasons)
+
+
 def test_unicode_and_spaces_handled_gracefully():
     level, score, _, _ = evaluate("Café Morning 2026! 🌟")
     assert level in ("Weak", "Medium", "Strong")

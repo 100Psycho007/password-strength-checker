@@ -136,6 +136,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let score = Math.min(100, Math.max(0, lenScore + divScore + commonScore + patScore + guessScore));
 
+    const anyPattern = Object.values(patterns).some(Boolean);
+
     // Hard rules matching backend
     let strengthLevel = "Weak";
     if (isCommon) {
@@ -144,6 +146,9 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (length < 8) {
       score = Math.min(score, 30);
       strengthLevel = "Weak";
+    } else if (anyPattern && length < 12) {
+      score = Math.min(score, 58);
+      strengthLevel = score <= 30 ? "Weak" : "Medium";
     } else if (score <= 30) {
       strengthLevel = "Weak";
     } else if (score <= 60) {
@@ -165,7 +170,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (patterns.hasRepeatedSubstr) reasons.push("Contains a repeated substring pattern.");
     if (patterns.hasKeyboardWalk) reasons.push("Contains a keyboard walk pattern (e.g., qwerty).");
 
-    const anyPattern = Object.values(patterns).some(Boolean);
     if (!anyPattern && !isCommon) {
       reasons.push("No major predictable patterns detected.");
     }

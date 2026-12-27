@@ -80,3 +80,17 @@ def test_generate_password_endpoint(client):
     assert resp.status_code == 200
     pwd = resp.get_json()["password"]
     assert len(pwd) == 18
+
+
+def test_security_headers_present(client):
+    resp = client.get("/")
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp.headers.get("X-Frame-Options") == "DENY"
+    assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+    assert "default-src 'self'" in resp.headers.get("Content-Security-Policy", "")
+
+
+def test_analyze_rejects_oversized_input(client):
+    resp = client.post("/analyze", json={"password": "A" * 1025})
+    assert resp.status_code == 400
+    assert "error" in resp.get_json()

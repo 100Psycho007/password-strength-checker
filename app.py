@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import uuid
 
 from flask import (
@@ -60,6 +61,25 @@ def create_app(test_config: dict | None = None) -> Flask:
             db.session.commit()
         return settings
 
+    @application.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault(
+            "Referrer-Policy", "strict-origin-when-cross-origin"
+        )
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "img-src 'self' data:; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'none';",
+        )
+        return response
+
     @application.context_processor
     def inject_settings():
         return {"user_settings": get_or_create_settings()}
@@ -94,6 +114,21 @@ def create_app(test_config: dict | None = None) -> Flask:
                         "length": 0,
                         "reasons": ["Empty password entered"],
                         "suggestions": ["Enter a password to get strength feedback."],
+                    }
+                ),
+                400,
+            )
+
+        if len(password) > 1024:
+            return (
+                jsonify(
+                    {
+                        "error": "Password exceeds maximum supported length (1024 characters).",
+                        "strength_level": "Weak",
+                        "score": 0,
+                        "length": len(password),
+                        "reasons": ["Input too long to evaluate safely"],
+                        "suggestions": ["Enter a password of 1024 characters or fewer."],
                     }
                 ),
                 400,
@@ -237,4 +272,4 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
