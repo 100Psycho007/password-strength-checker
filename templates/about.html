@@ -2,59 +2,67 @@
 {% block title %}About – Password Strength Checker{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-12 col-lg-8">
-    <div class="app-card p-4 p-md-5">
-      <h1 class="h3 fw-bold mb-3">About This Project</h1>
-      <p>
-        The <strong>Password Strength Checker</strong> is a beginner-friendly cybersecurity web application
-        built with Python, Flask, HTML, CSS, JavaScript, Bootstrap 5, and SQLite.
-        It evaluates passwords using length, character variety, common-password blocklisting,
-        predictable pattern detection, and guessability analysis.
-      </p>
+<div class="mb-4">
+  <h1 class="page-title">About</h1>
+  <p class="page-subtitle">How the Password Strength Checker evaluates security and protects privacy.</p>
+</div>
 
-      <h2 class="h5 fw-semibold mt-4">How Scoring Works (0–100 Educational Scale)</h2>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle">
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="panel">
+      <h2 class="section-label">Scoring scale (0–100 educational estimate)</h2>
+      <div class="table-responsive mb-4">
+        <table class="data-table">
           <thead>
             <tr>
               <th>Range</th>
-              <th>Classification</th>
+              <th>Rating</th>
               <th>Meaning</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>0–30</td>
-              <td><span class="badge text-bg-danger">Weak</span></td>
+              <td class="score-mono">0–30</td>
+              <td><span class="status-pill weak">Weak</span></td>
               <td>Short, common, or highly predictable password.</td>
             </tr>
             <tr>
-              <td>31–60</td>
-              <td><span class="badge text-bg-warning">Medium</span></td>
-              <td>Some resistance, but notable weaknesses remain.</td>
+              <td class="score-mono">31–60</td>
+              <td><span class="status-pill medium">Medium</span></td>
+              <td>Moderate resistance with notable weaknesses remaining.</td>
             </tr>
             <tr>
-              <td>61–100</td>
-              <td><span class="badge text-bg-success">Strong</span></td>
-              <td>Long, unpredictable, and not in the common-password blocklist.</td>
+              <td class="score-mono">61–100</td>
+              <td><span class="status-pill strong">Strong</span></td>
+              <td>Long, unpredictable, and absent from the blocklist.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h2 class="h5 fw-semibold mt-4">Privacy &amp; Security Principles</h2>
-      <ul>
-        <li>Real-time evaluation runs locally in your browser using JavaScript.</li>
-        <li>Raw passwords are never logged, stored in the database, or saved in browser storage.</li>
-        <li>No <code>password</code> column exists in any SQLite table.</li>
-        <li>Guidance aligns with OWASP and NIST principles: prioritize length and blocklist checks over rigid symbol rules.</li>
+      <h2 class="section-label">Privacy &amp; security guarantees</h2>
+      <ul class="clean-list">
+        <li>Real-time evaluation executes locally in your browser with zero network requests.</li>
+        <li>Raw passwords are never logged, stored in SQLite, or saved in browser storage.</li>
+        <li>No <code>password</code> column exists in any database table.</li>
+        <li>Guidance aligns with OWASP and NIST principles: length and blocklisting over rigid symbol rules.</li>
       </ul>
+    </div>
+  </div>
 
-      <div class="alert alert-warning small mb-0 mt-3">
-        <strong>Disclaimer:</strong> The 0–100 score is an educational estimate based on common heuristics and
-        <code>zxcvbn</code> guessability. It is not a guaranteed measure of resistance to real-world attacks.
-      </div>
+  <div class="col-12 col-lg-5">
+    <div class="panel">
+      <h2 class="section-label">Signals evaluated</h2>
+      <ul class="clean-list mb-3">
+        <li><strong>Length (30 pts):</strong> rewards 12–14 and 15+ character inputs.</li>
+        <li><strong>Common blocklist (20 pts):</strong> normalized match forces Weak (max 25).</li>
+        <li><strong>Patterns (25 pts):</strong> flags sequences, repeats, substrings, keyboard walks.</li>
+        <li><strong>Guessability (15 pts):</strong> backend uses <code>zxcvbn</code>; browser estimates unpredictability.</li>
+        <li><strong>Character variety (10 pts):</strong> supporting signal only.</li>
+      </ul>
+      <p class="plain-note mb-0">
+        Disclaimer: The 0–100 score is an educational estimate based on heuristics and <code>zxcvbn</code>. It is not a guaranteed measure of attack resistance.
+      </p>
     </div>
   </div>
 </div>

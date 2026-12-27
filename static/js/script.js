@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const validationMsg = document.getElementById("validation-msg");
 
   const resultSection = document.getElementById("result-section");
+  const emptyState = document.getElementById("empty-state");
   const strengthBadge = document.getElementById("strength-badge");
   const strengthBar = document.getElementById("strength-bar");
   const scoreValue = document.getElementById("score-value");
@@ -54,6 +55,12 @@ document.addEventListener("DOMContentLoaded", () => {
     toggleBtn.setAttribute("aria-label", "Show password");
     validationMsg.classList.add("d-none");
     resultSection.classList.add("d-none");
+    if (emptyState) emptyState.classList.remove("d-none");
+    strengthBadge.className = "status-pill neutral";
+    strengthBadge.textContent = "Waiting";
+    scoreValue.textContent = "0";
+    strengthBar.style.width = "0%";
+    strengthBar.style.backgroundColor = "transparent";
     checksGrid.innerHTML = "";
     reasonsList.innerHTML = "";
     if (suggestionsList) suggestionsList.innerHTML = "";
@@ -209,6 +216,12 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderAnalysis(password, showEmptyError = false) {
     if (!password) {
       resultSection.classList.add("d-none");
+      if (emptyState) emptyState.classList.remove("d-none");
+      strengthBadge.className = "status-pill neutral";
+      strengthBadge.textContent = "Waiting";
+      scoreValue.textContent = "0";
+      strengthBar.style.width = "0%";
+      strengthBar.style.backgroundColor = "transparent";
       if (showEmptyError) {
         validationMsg.classList.remove("d-none");
       } else {
@@ -218,24 +231,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     validationMsg.classList.add("d-none");
+    if (emptyState) emptyState.classList.add("d-none");
     const result = analyzePasswordLocal(password);
 
-    const badgeMap = {
-      Strong: "text-bg-success",
-      Medium: "text-bg-warning",
-      Weak: "text-bg-danger",
+    const pillMap = {
+      Strong: "strong",
+      Medium: "medium",
+      Weak: "weak",
     };
-    const barMap = {
-      Strong: "bg-success",
-      Medium: "bg-warning",
-      Weak: "bg-danger",
+    const barColorMap = {
+      Strong: "var(--pass)",
+      Medium: "var(--warn)",
+      Weak: "var(--fail)",
     };
 
-    strengthBadge.className = `badge fs-6 ${badgeMap[result.strengthLevel]}`;
+    strengthBadge.className = `status-pill ${pillMap[result.strengthLevel]}`;
     strengthBadge.textContent = result.strengthLevel;
     scoreValue.textContent = String(result.score);
 
-    strengthBar.className = `progress-bar ${barMap[result.strengthLevel]}`;
+    strengthBar.className = "progress-bar";
+    strengthBar.style.backgroundColor = barColorMap[result.strengthLevel];
     strengthBar.style.width = `${result.score}%`;
     strengthBar.setAttribute("aria-valuenow", String(result.score));
 
@@ -274,7 +289,6 @@ document.addEventListener("DOMContentLoaded", () => {
       suggestionsList.innerHTML = "";
       result.suggestions.forEach((tip) => {
         const li = document.createElement("li");
-        li.className = "list-group-item small";
         li.textContent = tip;
         suggestionsList.appendChild(li);
       });

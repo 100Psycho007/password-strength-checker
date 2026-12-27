@@ -2,72 +2,56 @@
 {% block title %}History – Password Strength Checker{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-12 col-lg-10">
-    <div class="app-card p-4 p-md-5">
-      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div>
-          <h1 class="h3 fw-bold mb-1">Anonymous Analysis History</h1>
-          <p class="text-body-secondary small mb-0">
-            Displays only non-sensitive metadata from optional backend <code>/analyze</code> requests. No passwords are ever stored.
-          </p>
-        </div>
-        <a href="{{ url_for('history', format='json') }}" class="btn btn-sm btn-outline-secondary">
-          View JSON
-        </a>
-      </div>
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+  <div>
+    <h1 class="page-title">Analysis History</h1>
+    <p class="page-subtitle">Anonymous metadata from optional backend <code>/analyze</code> requests. No passwords are stored.</p>
+  </div>
+  <a href="{{ url_for('history', format='json') }}" class="btn-subtle text-decoration-none">
+    View JSON
+  </a>
+</div>
 
-      {% if records %}
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th>Time (UTC)</th>
-              <th>Length</th>
-              <th>Upper</th>
-              <th>Lower</th>
-              <th>Number</th>
-              <th>Special</th>
-              <th>Common</th>
-              <th>Strength</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for r in records %}
-            <tr>
-              <td class="small">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
-              <td>{{ r.password_length }}</td>
-              <td>{{ "Yes" if r.has_uppercase else "No" }}</td>
-              <td>{{ "Yes" if r.has_lowercase else "No" }}</td>
-              <td>{{ "Yes" if r.has_number else "No" }}</td>
-              <td>{{ "Yes" if r.has_special_char else "No" }}</td>
-              <td>
-                {% if r.is_common %}
-                  <span class="badge text-bg-danger">Yes</span>
-                {% else %}
-                  <span class="badge text-bg-secondary">No</span>
-                {% endif %}
-              </td>
-              <td>
-                {% if r.strength_level == 'Strong' %}
-                  <span class="badge text-bg-success">Strong</span>
-                {% elif r.strength_level == 'Medium' %}
-                  <span class="badge text-bg-warning">Medium</span>
-                {% else %}
-                  <span class="badge text-bg-danger">Weak</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-      <div class="alert alert-light border text-body-secondary mb-0">
-        No backend analysis entries recorded for this session yet. Real-time browser checks stay 100% private and do not create server records.
-      </div>
-      {% endif %}
+<div class="panel p-0 overflow-hidden">
+  {% if records %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Time (UTC)</th>
+          <th>Length</th>
+          <th>Upper</th>
+          <th>Lower</th>
+          <th>Number</th>
+          <th>Special</th>
+          <th>Common</th>
+          <th>Strength</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td class="score-mono" style="font-weight: 400; font-size: 12.5px;">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ r.password_length }}</td>
+          <td>{{ "Yes" if r.has_uppercase else "No" }}</td>
+          <td>{{ "Yes" if r.has_lowercase else "No" }}</td>
+          <td>{{ "Yes" if r.has_number else "No" }}</td>
+          <td>{{ "Yes" if r.has_special_char else "No" }}</td>
+          <td>{{ "Yes" if r.is_common else "No" }}</td>
+          <td>
+            <span class="status-pill {{ r.strength_level | lower }}">{{ r.strength_level }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4">
+    <div class="empty-state-box">
+      No backend analysis entries recorded for this session yet. Real-time browser checks stay completely local and create no server records.
     </div>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

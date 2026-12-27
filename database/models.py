@@ -57,7 +57,7 @@ class ApplicationSettings(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     session_id = db.Column(db.String(100), nullable=False, unique=True, index=True)
-    theme = db.Column(db.String(20), nullable=False, default="light")
+    theme = db.Column(db.String(20), nullable=False, default="system")
     show_suggestions = db.Column(db.Boolean, nullable=False, default=True)
     enable_password_generator = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, nullable=False, default=_utc_now)

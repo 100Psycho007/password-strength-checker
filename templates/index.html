@@ -2,22 +2,20 @@
 {% block title %}Password Strength Checker{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-12 col-lg-8">
-    <div class="app-card p-4 p-md-5">
-      <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">Password Strength Checker</h1>
-        <p class="text-body-secondary mb-0">
-          Real-time client-side analysis. Your password stays in your browser and is never sent, logged, or stored.
-        </p>
-      </div>
+<div class="mb-4">
+  <h1 class="page-title">Password Strength Checker</h1>
+  <p class="page-subtitle">Real-time client-side analysis. Your input stays in this browser tab and is never sent or stored.</p>
+</div>
 
+<div class="row g-3 align-items-start">
+  <!-- Left column: Input, Controls, Meter -->
+  <div class="col-12 col-lg-5">
+    <div class="panel">
       <form id="password-form" novalidate>
-        <label for="password" class="form-label fw-medium">Enter a password to evaluate</label>
-        <div class="input-group input-group-lg mb-2">
+        <label for="password" class="section-label d-block">Password</label>
+        <div class="pwd-input-group mb-2">
           <input
             type="password"
-            class="form-control"
             id="password"
             name="password"
             placeholder="Type or paste a password..."
@@ -25,7 +23,7 @@
             spellcheck="false"
           />
           <button
-            class="btn btn-outline-secondary"
+            class="pwd-input-action"
             type="button"
             id="toggle-password"
             aria-label="Show password"
@@ -33,7 +31,7 @@
             Show
           </button>
           <button
-            class="btn btn-outline-secondary"
+            class="pwd-input-action"
             type="button"
             id="clear-btn"
             aria-label="Clear password"
@@ -42,57 +40,65 @@
           </button>
         </div>
 
-        <div id="validation-msg" class="text-danger small mb-3 d-none">
+        <div id="validation-msg" class="text-danger small mb-2 d-none">
           Please enter a password to evaluate.
         </div>
 
         <div class="d-flex flex-wrap gap-2 mt-3 mb-4">
-          <button type="submit" class="btn btn-primary" id="analyze-btn">
+          <button type="submit" class="btn-solid" id="analyze-btn">
             Analyze Password
           </button>
           {% if user_settings.enable_password_generator %}
-          <button type="button" class="btn btn-outline-primary" id="generate-btn">
+          <button type="button" class="btn-subtle" id="generate-btn">
             Generate Strong Password
           </button>
           {% endif %}
         </div>
       </form>
 
-      <!-- Live Strength Output -->
-      <section id="result-section" class="d-none" aria-live="polite">
+      <div class="meter-box">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div class="d-flex align-items-center gap-2">
-            <span class="fw-semibold">Strength:</span>
-            <span id="strength-badge" class="badge fs-6">Weak</span>
+            <span class="small fw-medium" style="color: var(--text-muted);">Strength</span>
+            <span id="strength-badge" class="status-pill neutral">Waiting</span>
           </div>
-          <span class="fw-semibold">
-            Score: <span id="score-value">0</span>/100
-          </span>
+          <span class="score-mono"><span id="score-value">0</span>/100</span>
         </div>
 
-        <div class="progress strength-progress mb-4" role="progressbar" aria-label="Password strength">
+        <div class="progress strength-progress" role="progressbar" aria-label="Password strength">
           <div id="strength-bar" class="progress-bar" style="width: 0%"></div>
         </div>
+      </div>
 
-        <h2 class="h6 fw-semibold mb-2">Analysis Breakdown</h2>
+      <p class="plain-note mb-0">
+        Length and unpredictability matter most. A long passphrase of unrelated words (e.g., <code>River!Cloud7Garden</code>) is stronger than a short password with symbols (e.g., <code>Rahul@123</code>).
+      </p>
+    </div>
+  </div>
+
+  <!-- Right column: Analysis Breakdown & Suggestions -->
+  <div class="col-12 col-lg-7">
+    <div class="panel">
+      <div id="empty-state" class="empty-state-box">
+        Start typing a password on the left to inspect its length, blocklist status, predictable patterns, character types, and improvement tips.
+      </div>
+
+      <section id="result-section" class="d-none" aria-live="polite">
+        <h2 class="section-label">Analysis breakdown</h2>
         <div id="checks-grid" class="check-grid mb-4"></div>
 
-        <div id="reasons-section" class="mb-3 d-none">
-          <h2 class="h6 fw-semibold mb-2">Summary</h2>
-          <ul id="reasons-list" class="small text-body-secondary mb-0"></ul>
+        <div id="reasons-section" class="mb-4 d-none">
+          <h2 class="section-label">Summary</h2>
+          <ul id="reasons-list" class="clean-list"></ul>
         </div>
 
         {% if user_settings.show_suggestions %}
-        <div id="suggestions-section" class="mt-3">
-          <h2 class="h6 fw-semibold mb-2">Suggestions to Improve</h2>
-          <ul id="suggestions-list" class="list-group list-group-flush border rounded"></ul>
+        <div id="suggestions-section">
+          <h2 class="section-label">Suggestions to improve</h2>
+          <ul id="suggestions-list" class="clean-list"></ul>
         </div>
         {% endif %}
       </section>
-    </div>
-
-    <div class="alert alert-secondary mt-3 small mb-0">
-      <strong>Tip:</strong> Length and unpredictability matter most. A long passphrase of unrelated words (e.g., <code>River!Cloud7Garden</code>) is typically stronger than a short password with symbols (e.g., <code>Rahul@123</code>).
     </div>
   </div>
 </div>

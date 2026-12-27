@@ -52,7 +52,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         if not settings:
             settings = ApplicationSettings(
                 session_id=sid,
-                theme="light",
+                theme="system",
                 show_suggestions=True,
                 enable_password_generator=True,
             )
@@ -191,7 +191,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     request.form.get("enable_password_generator") == "on"
                 )
 
-            current.theme = "dark" if theme == "dark" else "light"
+            current.theme = theme if theme in ("light", "dark", "system") else "system"
             db.session.commit()
 
             if request.is_json or (
