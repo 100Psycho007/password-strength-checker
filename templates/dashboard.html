@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Security Awareness Dashboard – Password Strength Checker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+  <div>
+    <h1 class="page-title">Security Awareness Dashboard</h1>
+    <p class="page-subtitle">Aggregate anonymous metadata from backend <code>/analyze</code> checks. Zero passwords are stored.</p>
+  </div>
+  <a href="{{ url_for('dashboard', format='json') }}" class="btn-subtle text-decoration-none">
+    View JSON
+  </a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="panel-tight">
+      <div class="stat-label">Total checks</div>
+      <div class="stat-value score-mono">{{ stats.total }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="panel-tight">
+      <div class="stat-label">Average length</div>
+      <div class="stat-value score-mono">{{ stats.avg_length }} <span class="stat-unit">chars</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="panel-tight">
+      <div class="stat-label">Strong rate</div>
+      <div class="stat-value score-mono" style="color: var(--pass);">{{ stats.strong_pct }}%</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="panel-tight">
+      <div class="stat-label">Common matches</div>
+      <div class="stat-value score-mono" style="color: var(--fail);">{{ stats.common_pct }}%</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="panel">
+      <h2 class="section-label">Strength distribution</h2>
+      {% if stats.total > 0 %}
+      <div class="bar-row">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Weak</span>
+          <span class="score-mono">{{ stats.weak_count }} ({{ stats.weak_pct }}%)</span>
+        </div>
+        <div class="progress strength-progress">
+          <div class="progress-bar" style="width: {{ stats.weak_pct }}%; background-color: var(--fail);"></div>
+        </div>
+      </div>
+
+      <div class="bar-row">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Medium</span>
+          <span class="score-mono">{{ stats.medium_count }} ({{ stats.medium_pct }}%)</span>
+        </div>
+        <div class="progress strength-progress">
+          <div class="progress-bar" style="width: {{ stats.medium_pct }}%; background-color: var(--warn);"></div>
+        </div>
+      </div>
+
+      <div class="bar-row mb-0">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Strong</span>
+          <span class="score-mono">{{ stats.strong_count }} ({{ stats.strong_pct }}%)</span>
+        </div>
+        <div class="progress strength-progress">
+          <div class="progress-bar" style="width: {{ stats.strong_pct }}%; background-color: var(--pass);"></div>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state-box">
+        No anonymous backend checks recorded yet. Submit a sample check to <code>POST /analyze</code> to populate live statistics.
+      </div>
+      {% endif %}
+
+      <h2 class="section-label mt-4">Character-type usage</h2>
+      <div class="check-grid">
+        <div class="check-item"><span>Uppercase</span><strong class="score-mono">{{ stats.upper_pct }}%</strong></div>
+        <div class="check-item"><span>Lowercase</span><strong class="score-mono">{{ stats.lower_pct }}%</strong></div>
+        <div class="check-item"><span>Numbers</span><strong class="score-mono">{{ stats.number_pct }}%</strong></div>
+        <div class="check-item"><span>Special</span><strong class="score-mono">{{ stats.special_pct }}%</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="panel">
+      <h2 class="section-label">Key security takeaways</h2>
+      <ul class="clean-list">
+        <li>Use 12+ character passphrases made of unrelated words rather than short words with symbols.</li>
+        <li>Never reuse a password across email, banking, and social accounts.</li>
+        <li>Check important passwords against known breach datasets using k-anonymity (only a 5-char SHA-1 prefix is sent).</li>
+        <li>Store unique passwords in a reputable password manager and enable multi-factor authentication.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

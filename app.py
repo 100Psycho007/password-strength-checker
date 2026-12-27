@@ -14,6 +14,8 @@ from flask import (
     url_for,
 )
 
+from sqlalchemy import inspect, text
+
 from analyzer.password_checker import analyze_chars, check_length, is_common
 from analyzer.pattern_detector import detect_patterns
 from analyzer.strength_evaluator import evaluate
@@ -37,6 +39,17 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     with application.app_context():
         db.create_all()
+        # Safe lightweight migration if existing DB predates the language column
+        inspector = inspect(db.engine)
+        cols = {c["name"] for c in inspector.get_columns("application_settings")}
+        if "language" not in cols:
+            db.session.execute(
+                text(
+                    "ALTER TABLE application_settings "
+                    "ADD COLUMN language VARCHAR(10) NOT NULL DEFAULT 'en'"
+                )
+            )
+            db.session.commit()
         seed_common_passwords()
 
     def get_session_id() -> str:
@@ -54,6 +67,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             settings = ApplicationSettings(
                 session_id=sid,
                 theme="system",
+                language="en",
                 show_suggestions=True,
                 enable_password_generator=True,
             )
@@ -73,6 +87,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "connect-src 'self' https://api.pwnedpasswords.com; "
             "img-src 'self' data:; "
             "object-src 'none'; "
             "base-uri 'self'; "
@@ -91,6 +106,42 @@ def create_app(test_config: dict | None = None) -> Flask:
     @application.route("/about")
     def about():
         return render_template("about.html")
+
+    @application.route("/dashboard")
+    def dashboard():
+        """Security Awareness Dashboard displaying aggregate anonymous stats."""
+        records = AnalysisHistory.query.all()
+        total = len(records)
+
+        weak_count = sum(1 for r in records if r.strength_level == "Weak")
+        medium_count = sum(1 for r in records if r.strength_level == "Medium")
+        strong_count = sum(1 for r in records if r.strength_level == "Strong")
+        common_count = sum(1 for r in records if r.is_common)
+
+        avg_length = round(sum(r.password_length for r in records) / total, 1) if total else 0
+        pct = lambda n: round((n / total) * 100) if total else 0
+
+        stats = {
+            "total": total,
+            "avg_length": avg_length,
+            "weak_count": weak_count,
+            "medium_count": medium_count,
+            "strong_count": strong_count,
+            "weak_pct": pct(weak_count),
+            "medium_pct": pct(medium_count),
+            "strong_pct": pct(strong_count),
+            "common_count": common_count,
+            "common_pct": pct(common_count),
+            "upper_pct": pct(sum(1 for r in records if r.has_uppercase)),
+            "lower_pct": pct(sum(1 for r in records if r.has_lowercase)),
+            "number_pct": pct(sum(1 for r in records if r.has_number)),
+            "special_pct": pct(sum(1 for r in records if r.has_special_char)),
+        }
+
+        if request.args.get("format") == "json":
+            return jsonify(stats)
+
+        return render_template("dashboard.html", stats=stats)
 
     @application.route("/analyze", methods=["POST"])
     def analyze():
@@ -215,18 +266,21 @@ def create_app(test_config: dict | None = None) -> Flask:
             if request.is_json:
                 data = request.get_json(silent=True) or {}
                 theme = data.get("theme", current.theme)
+                language = data.get("language", current.language)
                 current.show_suggestions = bool(data.get("show_suggestions", True))
                 current.enable_password_generator = bool(
                     data.get("enable_password_generator", True)
                 )
             else:
                 theme = request.form.get("theme", current.theme)
+                language = request.form.get("language", current.language)
                 current.show_suggestions = request.form.get("show_suggestions") == "on"
                 current.enable_password_generator = (
                     request.form.get("enable_password_generator") == "on"
                 )
 
             current.theme = theme if theme in ("light", "dark", "system") else "system"
+            current.language = language if language in ("en", "hi", "es") else "en"
             db.session.commit()
 
             if request.is_json or (
@@ -238,6 +292,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                         "status": "updated",
                         "settings": {
                             "theme": current.theme,
+                            "language": current.language,
                             "show_suggestions": current.show_suggestions,
                             "enable_password_generator": current.enable_password_generator,
                         },
@@ -251,6 +306,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             return jsonify(
                 {
                     "theme": current.theme,
+                    "language": current.language,
                     "show_suggestions": current.show_suggestions,
                     "enable_password_generator": current.enable_password_generator,
                 }

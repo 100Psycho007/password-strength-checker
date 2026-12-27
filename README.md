@@ -14,14 +14,21 @@ Watch the walkthrough video: **[docs/demo.mp4](docs/demo.mp4)** (real-time typin
 | --- | --- |
 | ![Weak password check](docs/demo-weak.png) | ![Strong passphrase check](docs/demo-strong.png) |
 
-### Dark Mode & Generated Strong Password
-![Dark mode with generated password](docs/demo-dark-mode.png)
+### Dark Mode & Security Awareness Dashboard
+| Dark Mode & Generated Password | Security Awareness Dashboard |
+| --- | --- |
+| ![Dark mode with generated password](docs/demo-dark-mode.png) | ![Security Awareness Dashboard](docs/demo-dashboard.png) |
 
 ---
 
 ## Features
 
 - **Real-Time Client-Side Strength Meter:** Instant visual progress bar, badge (`Weak` / `Medium` / `Strong`), and 0–100 score as you type, without sending passwords to the server.
+- **Breached Password Detection (HIBP k-anonymity):** Opt-in **Check Breach Database** button hashes the password locally with SHA-1 and sends only the first 5 hex characters to `api.pwnedpasswords.com`.
+- **Configurable Password Policy Checker:** Live Pass/Fail compliance checks for **NIST (12+ chars)**, **Corporate (10+ chars, 3 types)**, and **High Security (16+ chars, all 4 types)** policies.
+- **Security Awareness Dashboard (`/dashboard`):** Displays aggregate anonymous statistics (strength distribution, average length, common-match rate, and character-type usage).
+- **Multi-Language Support:** Instant switching between **English (`EN`)**, **Hindi (`हि`)**, and **Spanish (`ES`)**, persisted in SQLite.
+- **Dark / Light Mode:** Respects OS `prefers-color-scheme` by default, with a one-click header toggle persisted per session.
 - **Show / Hide & Clear Controls:** Toggle password visibility and clear all previous results in one click.
 - **Common Password Detection:** Normalized (case-insensitive, trimmed) blocklist matching against known weak passwords (`data/common_passwords.txt` and SHA-256 hashed seed entries in SQLite).
 - **Predictable Pattern Detection:** Flags sequential letters/numbers (`abc`, `12345`), repeated characters (`aaaa`), repeated substrings (`ababab`), and keyboard walks (`qwerty`, `asdfgh`, `zxcvbn`).
@@ -29,7 +36,7 @@ Watch the walkthrough video: **[docs/demo.mp4](docs/demo.mp4)** (real-time typin
 - **`zxcvbn` Guessability Support:** Used in the backend evaluation endpoint alongside length, pattern, and blocklist checks.
 - **Actionable Suggestions:** Gives practical guidance aligned with OWASP and NIST principles (length and unpredictability over rigid symbol rules).
 - **Random Password Generator:** Generates cryptographically secure random passwords locally (`crypto.getRandomValues` in the browser; `secrets` in Python).
-- **Anonymous History & Settings (SQLite):** Stores non-sensitive analysis metadata (from optional `/analyze` requests) and per-session preferences (light/dark theme, suggestions toggle, generator toggle).
+- **Anonymous History & Settings (SQLite):** Stores non-sensitive analysis metadata (from optional `/analyze` requests) and per-session preferences (theme, language, suggestions toggle, generator toggle).
 
 ---
 
@@ -133,6 +140,7 @@ password-strength-checker/
 | `GET` | `/` | Main real-time Password Strength Checker UI |
 | `GET` | `/about` | Project overview, scoring guide, and privacy principles |
 | `POST` | `/analyze` | Optional backend evaluation endpoint (never logs/stores passwords) |
+| `GET` | `/dashboard` | Security Awareness Dashboard (`?format=json` for JSON stats) |
 | `GET` | `/history` | Anonymous metadata table (`?format=json` for JSON output) |
 | `GET` / `POST` | `/settings` | View and update theme, suggestions, and generator preferences |
 | `GET` | `/api/generate-password` | Optional random password generator endpoint (`secrets`) |
@@ -180,7 +188,7 @@ No `password` column exists anywhere in the database.
 
 ## Test Coverage
 
-Run `pytest -v` to execute all **29 automated tests**, covering:
+Run `pytest -v` to execute all **33 automated tests**, covering:
 - Empty password validation
 - Common passwords (`123456`, `password`, `admin123`, `password123`, `welcome123`, `qwerty`) classified as **Weak**
 - Short random, long predictable, long random, and long passphrase evaluation (`River!Cloud7Garden`)
@@ -193,6 +201,5 @@ Run `pytest -v` to execute all **29 automated tests**, covering:
 
 ## Limitations
 
-- Have I Been Pwned k-anonymity breach check is not included in v1.
-- The local blocklist is a small educational seed list, not a full breach database.
-- Browser extension, configurable policy rules, and multi-language support are out of scope for v1.
+- The local blocklist is a small educational seed list (opt-in HIBP k-anonymity covers live breach lookups).
+- Browser extension and native Android mobile app are out of scope for this web app.

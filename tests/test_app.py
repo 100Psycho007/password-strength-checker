@@ -94,3 +94,24 @@ def test_analyze_rejects_oversized_input(client):
     resp = client.post("/analyze", json={"password": "A" * 1025})
     assert resp.status_code == 400
     assert "error" in resp.get_json()
+
+
+def test_dashboard_stats_and_language_setting(client):
+    client.post("/analyze", json={"password": "password123"})
+    client.post("/analyze", json={"password": "River!Cloud7Garden"})
+
+    resp_html = client.get("/dashboard")
+    assert resp_html.status_code == 200
+    assert b"Security Awareness Dashboard" in resp_html.data
+
+    resp_json = client.get("/dashboard?format=json")
+    assert resp_json.status_code == 200
+    stats = resp_json.get_json()
+    assert stats["total"] == 2
+    assert stats["weak_count"] == 1
+    assert stats["strong_count"] == 1
+    assert stats["common_count"] == 1
+
+    lang_resp = client.post("/settings", json={"theme": "dark", "language": "hi"})
+    assert lang_resp.status_code == 200
+    assert lang_resp.get_json()["settings"]["language"] == "hi"

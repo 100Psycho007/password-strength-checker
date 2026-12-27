@@ -3,16 +3,16 @@
 
 {% block content %}
 <div class="mb-4">
-  <h1 class="page-title">Password Strength Checker</h1>
-  <p class="page-subtitle">Real-time client-side analysis. Your input stays in this browser tab and is never sent or stored.</p>
+  <h1 class="page-title" data-i18n="title">Password Strength Checker</h1>
+  <p class="page-subtitle" data-i18n="subtitle">Real-time client-side analysis. Your input stays in this browser tab and is never sent or stored.</p>
 </div>
 
 <div class="row g-3 align-items-start">
-  <!-- Left column: Input, Controls, Meter -->
+  <!-- Left column: Input, Controls, Meter, Policy -->
   <div class="col-12 col-lg-5">
-    <div class="panel">
+    <div class="panel mb-3">
       <form id="password-form" novalidate>
-        <label for="password" class="section-label d-block">Password</label>
+        <label for="password" class="section-label d-block" data-i18n="password_label">Password</label>
         <div class="pwd-input-group mb-2">
           <input
             type="password"
@@ -35,31 +35,37 @@
             type="button"
             id="clear-btn"
             aria-label="Clear password"
+            data-i18n="clear_btn"
           >
             Clear
           </button>
         </div>
 
-        <div id="validation-msg" class="text-danger small mb-2 d-none">
+        <div id="validation-msg" class="text-danger small mb-2 d-none" data-i18n="empty_error">
           Please enter a password to evaluate.
         </div>
 
-        <div class="d-flex flex-wrap gap-2 mt-3 mb-4">
-          <button type="submit" class="btn-solid" id="analyze-btn">
+        <div class="d-flex flex-wrap gap-2 mt-3 mb-3">
+          <button type="submit" class="btn-solid" id="analyze-btn" data-i18n="analyze_btn">
             Analyze Password
           </button>
           {% if user_settings.enable_password_generator %}
-          <button type="button" class="btn-subtle" id="generate-btn">
+          <button type="button" class="btn-subtle" id="generate-btn" data-i18n="generate_btn">
             Generate Strong Password
           </button>
           {% endif %}
+          <button type="button" class="btn-subtle" id="hibp-btn" data-i18n="hibp_btn">
+            Check Breach Database
+          </button>
         </div>
       </form>
+
+      <div id="hibp-result" class="hibp-box d-none mb-3" role="status" aria-live="polite"></div>
 
       <div class="meter-box">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div class="d-flex align-items-center gap-2">
-            <span class="small fw-medium" style="color: var(--text-muted);">Strength</span>
+            <span class="small fw-medium" style="color: var(--text-muted);" data-i18n="strength_label">Strength</span>
             <span id="strength-badge" class="status-pill neutral">Waiting</span>
           </div>
           <span class="score-mono"><span id="score-value">0</span>/100</span>
@@ -70,31 +76,46 @@
         </div>
       </div>
 
-      <p class="plain-note mb-0">
-        Length and unpredictability matter most. A long passphrase of unrelated words (e.g., <code>River!Cloud7Garden</code>) is stronger than a short password with symbols (e.g., <code>Rahul@123</code>).
+      <p class="plain-note mb-0" data-i18n="tip_note">
+        Length and unpredictability matter most. A long passphrase (e.g., River!Cloud7Garden) is stronger than a short password with symbols (e.g., Rahul@123).
       </p>
+    </div>
+
+    <!-- Configurable Policy Checker -->
+    <div class="panel-tight">
+      <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+        <h2 class="section-label mb-0" data-i18n="policy_title">Policy checker</h2>
+        <select id="policy-select" class="form-select form-select-sm" style="width: auto;" aria-label="Password policy">
+          <option value="nist">NIST (12+ chars, no common)</option>
+          <option value="corporate">Corporate (10+ chars, 3 types)</option>
+          <option value="high">High Security (16+ chars, all 4)</option>
+        </select>
+      </div>
+      <div id="policy-result" class="small" style="color: var(--text-muted);">
+        Enter a password to check compliance against the selected policy.
+      </div>
     </div>
   </div>
 
   <!-- Right column: Analysis Breakdown & Suggestions -->
   <div class="col-12 col-lg-7">
     <div class="panel">
-      <div id="empty-state" class="empty-state-box">
-        Start typing a password on the left to inspect its length, blocklist status, predictable patterns, character types, and improvement tips.
+      <div id="empty-state" class="empty-state-box" data-i18n="empty_state">
+        Start typing a password on the left to inspect its length, blocklist status, predictable patterns, character types, policy compliance, and improvement tips.
       </div>
 
       <section id="result-section" class="d-none" aria-live="polite">
-        <h2 class="section-label">Analysis breakdown</h2>
+        <h2 class="section-label" data-i18n="breakdown_title">Analysis breakdown</h2>
         <div id="checks-grid" class="check-grid mb-4"></div>
 
         <div id="reasons-section" class="mb-4 d-none">
-          <h2 class="section-label">Summary</h2>
+          <h2 class="section-label" data-i18n="summary_title">Summary</h2>
           <ul id="reasons-list" class="clean-list"></ul>
         </div>
 
         {% if user_settings.show_suggestions %}
         <div id="suggestions-section">
-          <h2 class="section-label">Suggestions to improve</h2>
+          <h2 class="section-label" data-i18n="suggestions_title">Suggestions to improve</h2>
           <ul id="suggestions-list" class="clean-list"></ul>
         </div>
         {% endif %}

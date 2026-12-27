@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme-pref="{{ user_settings.theme if user_settings else 'system' }}">
+<html lang="{{ user_settings.language if user_settings else 'en' }}" data-lang="{{ user_settings.language if user_settings else 'en' }}" data-theme-pref="{{ user_settings.theme if user_settings else 'system' }}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -37,13 +37,23 @@
 
         <nav class="d-flex align-items-center gap-1" aria-label="Primary navigation">
           <a class="app-nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Checker</a>
+          <a class="app-nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
           <a class="app-nav-link {% if request.endpoint == 'history' %}active{% endif %}" href="{{ url_for('history') }}">History</a>
           <a class="app-nav-link {% if request.endpoint == 'settings' %}active{% endif %}" href="{{ url_for('settings') }}">Settings</a>
           <a class="app-nav-link {% if request.endpoint == 'about' %}active{% endif %}" href="{{ url_for('about') }}">About</a>
+          <select
+            id="lang-select"
+            class="lang-select ms-2"
+            aria-label="Language"
+          >
+            <option value="en" {% if not user_settings or user_settings.language == 'en' %}selected{% endif %}>EN</option>
+            <option value="hi" {% if user_settings and user_settings.language == 'hi' %}selected{% endif %}>हि</option>
+            <option value="es" {% if user_settings and user_settings.language == 'es' %}selected{% endif %}>ES</option>
+          </select>
           <button
             type="button"
             id="theme-toggle-btn"
-            class="theme-toggle-btn ms-2"
+            class="theme-toggle-btn ms-1"
             data-show-suggestions="{{ 'true' if (user_settings and user_settings.show_suggestions) else 'false' }}"
             data-enable-generator="{{ 'true' if (user_settings and user_settings.enable_password_generator) else 'false' }}"
             aria-label="Toggle color theme"
@@ -80,7 +90,24 @@
       (function () {
         var btn = document.getElementById("theme-toggle-btn");
         var label = document.getElementById("theme-toggle-label");
+        var langSelect = document.getElementById("lang-select");
         if (!btn || !label) return;
+
+        function persistPrefs(nextTheme, nextLang) {
+          fetch("{{ url_for('settings') }}", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json"
+            },
+            body: JSON.stringify({
+              theme: nextTheme,
+              language: nextLang,
+              show_suggestions: btn.getAttribute("data-show-suggestions") === "true",
+              enable_password_generator: btn.getAttribute("data-enable-generator") === "true"
+            })
+          }).catch(function () {});
+        }
 
         function updateLabel() {
           var current = document.documentElement.getAttribute("data-bs-theme") || "light";
@@ -94,20 +121,21 @@
           document.documentElement.setAttribute("data-bs-theme", next);
           document.documentElement.setAttribute("data-theme-pref", next);
           updateLabel();
-
-          fetch("{{ url_for('settings') }}", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Accept": "application/json"
-            },
-            body: JSON.stringify({
-              theme: next,
-              show_suggestions: btn.getAttribute("data-show-suggestions") === "true",
-              enable_password_generator: btn.getAttribute("data-enable-generator") === "true"
-            })
-          }).catch(function () {});
+          persistPrefs(next, (langSelect && langSelect.value) || "en");
         });
+
+        if (langSelect) {
+          langSelect.addEventListener("change", function () {
+            var nextLang = langSelect.value;
+            document.documentElement.setAttribute("data-lang", nextLang);
+            document.documentElement.setAttribute("lang", nextLang);
+            persistPrefs(
+              document.documentElement.getAttribute("data-theme-pref") || "system",
+              nextLang
+            );
+            window.dispatchEvent(new CustomEvent("psc:langchange", { detail: { lang: nextLang } }));
+          });
+        }
       })();
     </script>
     <script

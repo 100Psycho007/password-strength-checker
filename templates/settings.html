@@ -20,6 +20,15 @@
           </select>
         </div>
 
+        <div class="mb-3">
+          <label for="language" class="section-label d-block">Language</label>
+          <select class="form-select" id="language" name="language">
+            <option value="en" {% if settings.language == 'en' %}selected{% endif %}>English (EN)</option>
+            <option value="hi" {% if settings.language == 'hi' %}selected{% endif %}>हिन्दी (HI)</option>
+            <option value="es" {% if settings.language == 'es' %}selected{% endif %}>Español (ES)</option>
+          </select>
+        </div>
+
         <div class="form-check form-switch mb-3">
           <input
             class="form-check-input"
