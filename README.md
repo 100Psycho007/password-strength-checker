@@ -6,6 +6,19 @@ A beginner-friendly cybersecurity web application built with **Python, Flask, HT
 
 ---
 
+## Demo & Screenshots
+
+Watch the walkthrough video: **[docs/demo.mp4](docs/demo.mp4)** (real-time typing, weak/medium/strong classification, History, About, Settings dark mode toggle, and password generator).
+
+| Weak Common Password (`123456`) | Strong Passphrase (`River!Cloud7Garden`) |
+| --- | --- |
+| ![Weak password check](docs/demo-weak.png) | ![Strong passphrase check](docs/demo-strong.png) |
+
+### Dark Mode & Generated Strong Password
+![Dark mode with generated password](docs/demo-dark-mode.png)
+
+---
+
 ## Features
 
 - **Real-Time Client-Side Strength Meter:** Instant visual progress bar, badge (`Weak` / `Medium` / `Strong`), and 0–100 score as you type, without sending passwords to the server.
